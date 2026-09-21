@@ -197,8 +197,10 @@ fun MiPublicacionItem(pub: Publicacion, onToggleState: (Boolean) -> Unit, onEdit
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (!pub.imagenUrl.isNullOrBlank()) {
+                val fullImageUrl = if (pub.imagenUrl.startsWith("http")) pub.imagenUrl 
+                                   else com.agroflow.core.session.SessionManager.baseUrl + pub.imagenUrl.removePrefix("/")
                 AsyncImage(
-                    model = pub.imagenUrl,
+                    model = fullImageUrl,
                     contentDescription = "Imagen del producto",
                     modifier = Modifier
                         .fillMaxWidth()
@@ -404,7 +406,16 @@ fun CreatePublicacionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    trailingIcon = {
+                        val ctx = LocalContext.current
+                        IconButton(onClick = {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://maps.google.com/"))
+                            ctx.startActivity(intent)
+                        }) {
+                            Text("📍")
+                        }
+                    }
                 )
                 val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
                     contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
@@ -595,7 +606,16 @@ fun EditPublicacionDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = textFieldColors,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    trailingIcon = {
+                        val ctx = LocalContext.current
+                        IconButton(onClick = {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://maps.google.com/"))
+                            ctx.startActivity(intent)
+                        }) {
+                            Text("📍")
+                        }
+                    }
                 )
 
                 Row(

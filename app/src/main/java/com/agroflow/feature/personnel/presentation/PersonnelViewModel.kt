@@ -101,18 +101,10 @@ class PersonnelViewModel : ViewModel() {
                     if (response.isSuccessful) {
                         loaded = response.body() ?: emptyList()
                     }
-                }
-                
-                // Si la consulta por finca viene vacía o no se especificó finca, consultar todos
-                if (loaded.isEmpty()) {
+                } else {
                     val allResponse = RetrofitClient.personnelApi.getTrabajadores()
                     if (allResponse.isSuccessful) {
-                        val all = allResponse.body() ?: emptyList()
-                        loaded = if (fincaId != null && all.any { it.fincaId.equals(fincaId, ignoreCase = true) }) {
-                            all.filter { it.fincaId.equals(fincaId, ignoreCase = true) }
-                        } else {
-                            all
-                        }
+                        loaded = allResponse.body() ?: emptyList()
                     }
                 }
                 

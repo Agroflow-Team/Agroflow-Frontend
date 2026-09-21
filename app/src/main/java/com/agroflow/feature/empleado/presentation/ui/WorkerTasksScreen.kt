@@ -108,6 +108,7 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
         var horasText by remember { androidx.compose.runtime.mutableStateOf("") }
         var novedadesText by remember { androidx.compose.runtime.mutableStateOf("") }
         val currentDate = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        val context = androidx.compose.ui.platform.LocalContext.current
 
         AlertDialog(
             onDismissRequest = { showDialog = false },
@@ -141,6 +142,7 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
                         
                         viewModel.updateTaskProgress(selectedTask!!.id!!, hours, finalNovedades, null, targetStatus!!) {
                             viewModel.loadTasks() // recargar
+                            android.widget.Toast.makeText(context, "Estado actualizado con éxito ✔", android.widget.Toast.LENGTH_SHORT).show()
                         }
                         showDialog = false
                     },
@@ -248,17 +250,28 @@ fun TaskCardWorker(
                 )
             }
 
-            // Mostrar el tiempo si está completada
-            if (currentStatus == TaskStatus.COMPLETADA) {
+            // Mostrar el tiempo y observaciones si está completada o si tiene novedades
+            if (currentStatus == TaskStatus.COMPLETADA || !task.novedades.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))
-                val hours = task.horasEfectivas.toInt()
-                val minutes = ((task.horasEfectivas - hours) * 60).toInt()
-                Text(
-                    text = "Demoró: ${hours}h ${minutes}m",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF2C7A4B),
-                    fontWeight = FontWeight.Bold
-                )
+                if (task.horasEfectivas > 0) {
+                    val hours = task.horasEfectivas.toInt()
+                    val minutes = ((task.horasEfectivas - hours) * 60).toInt()
+                    Text(
+                        text = "Demoró: ${hours}h ${minutes}m",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF2C7A4B),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (!task.novedades.isNullOrBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Observación: ${task.novedades}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.DarkGray,
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))

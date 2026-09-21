@@ -2,6 +2,8 @@ package com.agroflow.feature.sales.presentation.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.agroflow.core.ui.shimmerEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,11 +56,13 @@ fun SalesScreen(
         },
         containerColor = Color(0xFFF1F8E9) // Ecosistema transparent / light background
     ) { paddingValues ->
+        val scrollState = androidx.compose.foundation.rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(16.dp)
+                .verticalScroll(scrollState)
         ) {
             if (finca == null) {
                 Text(
@@ -77,10 +82,11 @@ fun SalesScreen(
             Spacer(Modifier.height(16.dp))
 
             if (financeViewModel.uiState is FinanceUiState.Loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).shimmerEffect())
+                    Spacer(Modifier.height(16.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(150.dp).shimmerEffect())
+                }
             }
 
             if (financeViewModel.uiState is FinanceUiState.Error) {
@@ -96,7 +102,14 @@ fun SalesScreen(
 
             val balance = financeViewModel.balance
             if (balance != null) {
-                val salesTransactions = balance.transacciones.filter { it.tipoMovimiento == "INGRESO" }
+                // Filtrar solo las transacciones registradas desde Ventas (que empiezan con "Venta: ")
+                // Tambien incluimos temporalmente las anteriores que no sean "salario" para no vaciar la lista actual si el usuario la espera.
+                // O mejor solo Venta: y las que tengan cebolla/tomate etc.
+                // El request dice: "solo se muestre las ventas registradas solo lo que se coloque ahi" (solo lo registrado alli).
+                // Filtrar por prefijo.
+                val salesTransactions = balance.transacciones.filter { 
+                    it.tipoMovimiento == "INGRESO" && it.categoria.startsWith("Venta: ", ignoreCase = true)
+                }
                 val totalSales = salesTransactions.sumOf { it.montoTotal }
 
                 Card(
@@ -144,12 +157,12 @@ fun SalesScreen(
                     Text("Monto", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.8f), color = Color.Black)
                 }
 
-                LazyColumn(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
                 ) {
-                    items(salesTransactions.reversed()) { tx ->
+                    salesTransactions.reversed().forEach { tx ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -158,7 +171,7 @@ fun SalesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = tx.categoria,
+                                text = tx.categoria.removePrefix("Venta: ").removePrefix("venta: ").trim(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
@@ -186,6 +199,7 @@ fun SalesScreen(
             var productName by remember { mutableStateOf("") }
             var quantity by remember { mutableStateOf("") }
             var amount by remember { mutableStateOf("") }
+            val context = androidx.compose.ui.platform.LocalContext.current
 
             AlertDialog(
                 shape = RoundedCornerShape(16.dp),
@@ -246,9 +260,11 @@ fun SalesScreen(
                         shape = RoundedCornerShape(25.dp),
                         onClick = {
                             val parsedAmount = amount.toDoubleOrNull() ?: 0.0
-                            val categoria = if (quantity.isNotBlank()) "$productName ($quantity)" else productName
-                            financeViewModel.registrarTransaccion(finca.id, "INGRESO", categoria, parsedAmount) {
+                            val categorySuffix = if (quantity.isNotBlank()) "$productName ($quantity)" else productName
+                            val finalCategoria = "Venta: $categorySuffix"
+                            financeViewModel.registrarTransaccion(finca.id, "INGRESO", finalCategoria, parsedAmount) {
                                 showCreateDialog = false
+                                android.widget.Toast.makeText(context, "Venta guardada con éxito ✔", android.widget.Toast.LENGTH_SHORT).show()
                             }
                         }
                     ) {

@@ -2,6 +2,8 @@ package com.agroflow.feature.finance.presentation.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.sp
+import com.agroflow.core.ui.shimmerEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -56,11 +60,13 @@ fun FinanceScreen(personnelViewModel: PersonnelViewModel, financeViewModel: Fina
         },
         containerColor = Color(0xFFF1F8E9) // Ecosistema transparent / light background
     ) { paddingValues ->
+        val scrollState = androidx.compose.foundation.rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(16.dp)
+                .verticalScroll(scrollState)
         ) {
             if (finca == null) {
                 Text(
@@ -75,7 +81,11 @@ fun FinanceScreen(personnelViewModel: PersonnelViewModel, financeViewModel: Fina
             Spacer(Modifier.height(16.dp))
 
             if (financeViewModel.uiState is FinanceUiState.Loading) {
-                CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), color = MaterialTheme.colorScheme.primary)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.fillMaxWidth().height(100.dp).shimmerEffect())
+                    Spacer(Modifier.height(16.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(150.dp).shimmerEffect())
+                }
             }
 
             if (financeViewModel.uiState is FinanceUiState.Error) {
@@ -174,6 +184,9 @@ fun FinanceScreen(personnelViewModel: PersonnelViewModel, financeViewModel: Fina
                 }
 
                 Spacer(Modifier.height(24.dp))
+                FinanceLineChart(filteredTransactions)
+
+                Spacer(Modifier.height(24.dp))
                 Text("Historial (Ingresos y Egresos)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.height(8.dp))
 
@@ -190,12 +203,12 @@ fun FinanceScreen(personnelViewModel: PersonnelViewModel, financeViewModel: Fina
                     Text("Monto", fontWeight = FontWeight.Bold, modifier = Modifier.weight(0.8f), color = Color.Black)
                 }
 
-                LazyColumn(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp))
                 ) {
-                    items(filteredTransactions.reversed()) { tx ->
+                    filteredTransactions.reversed().forEach { tx ->
                         val isIngreso = tx.tipoMovimiento == "INGRESO"
                         Row(
                             modifier = Modifier
@@ -219,7 +232,7 @@ fun FinanceScreen(personnelViewModel: PersonnelViewModel, financeViewModel: Fina
                             Text(
                                 text = "${if (isIngreso) "+" else "-"} ${formatCurrency(tx.montoTotal)}",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isIngreso) AppleGreen else AppleRed,
+                                color = if (isIngreso) Color(0xFF30D158) else AppleRed,
                                 modifier = Modifier.weight(0.8f)
                             )
                         }
@@ -340,4 +353,72 @@ fun MetricCard(title: String, amount: Double, color: Color, modifier: Modifier =
 fun formatCurrency(amount: Double): String {
     val formatter = NumberFormat.getCurrencyInstance(Locale("es", "CO"))
     return formatter.format(amount)
+}
+
+@Composable
+fun FinanceLineChart(transactions: List<com.agroflow.feature.finance.data.Transaccion>) {
+    if (transactions.isEmpty()) return
+
+    // Sort by date ascending to draw from left to right
+    val sorted = transactions.sortedBy { it.fechaTransaccion }
+    
+    // We will calculate a running balance to plot
+    var runningBalance = 0.0
+    val points = mutableListOf<Double>()
+    
+    for (t in sorted) {
+        if (t.tipoMovimiento == "INGRESO") {
+            runningBalance += t.montoTotal
+        } else {
+            runningBalance -= t.montoTotal
+        }
+        points.add(runningBalance)
+    }
+
+    val maxVal = points.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
+    val minVal = points.minOrNull()?.coerceAtMost(0.0) ?: 0.0
+    val range = maxVal - minVal
+
+    androidx.compose.material3.Card(
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth().height(200.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.White),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        androidx.compose.foundation.layout.Column(modifier = androidx.compose.ui.Modifier.padding(16.dp).fillMaxSize()) {
+            androidx.compose.material3.Text("Tendencia de Balance", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = 16.sp)
+            androidx.compose.foundation.layout.Spacer(modifier = androidx.compose.ui.Modifier.height(8.dp))
+            androidx.compose.foundation.Canvas(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
+                val width = size.width
+                val height = size.height
+
+                val stepX = if (points.size > 1) width / (points.size - 1) else width
+                
+                val path = androidx.compose.ui.graphics.Path()
+                points.forEachIndexed { index, value ->
+                    val x = index * stepX
+                    val y = height - (((value - minVal) / range) * height).toFloat()
+                    
+                    if (index == 0) {
+                        path.moveTo(x, y)
+                    } else {
+                        path.lineTo(x, y)
+                    }
+                    
+                    // Draw point
+                    drawCircle(
+                        color = if (value >= 0) androidx.compose.ui.graphics.Color(0xFF30D158) else androidx.compose.ui.graphics.Color(0xFFFF453A),
+                        radius = 4.dp.toPx(),
+                        center = androidx.compose.ui.geometry.Offset(x, y)
+                    )
+                }
+
+                drawPath(
+                    path = path,
+                    color = androidx.compose.ui.graphics.Color(0xFF2C7A4B),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx())
+                )
+            }
+        }
+    }
 }

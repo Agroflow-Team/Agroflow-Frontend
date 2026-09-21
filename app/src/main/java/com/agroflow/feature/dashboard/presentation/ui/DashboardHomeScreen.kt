@@ -41,11 +41,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import com.agroflow.feature.tasks.presentation.TaskViewModel
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.agroflow.core.ui.shimmerEffect
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -84,6 +86,7 @@ fun DashboardHomeScreen(
     inventoryViewModel: InventoryViewModel = viewModel(),
     personnelViewModel: PersonnelViewModel = viewModel(),
     taskViewModel: TaskViewModel = viewModel(),
+    dashboardViewModel: com.agroflow.feature.dashboard.presentation.DashboardViewModel = viewModel(),
     onNavigateToTab: (Int) -> Unit = {}
 ) {
     val userName = SessionManager.userName ?: SessionManager.userEmail ?: "Usuario"
@@ -95,6 +98,7 @@ fun DashboardHomeScreen(
             selectedFinca?.id?.let { fincaId ->
                 financeViewModel.loadBalance(fincaId)
                 inventoryViewModel.loadInventory(fincaId)
+                dashboardViewModel.loadWeather() // Load weather when finca is selected (dummy coordinates for now)
             }
         }
     }
@@ -136,6 +140,12 @@ fun DashboardHomeScreen(
             // B. Card de Fincas
             item {
                 FincasSelectionCard(personnelViewModel = personnelViewModel)
+            }
+
+            // Clima
+            item {
+                val weather = dashboardViewModel.weather.collectAsState().value
+                WeatherCard(weather)
             }
 
             // Gestion de Empleados
@@ -466,7 +476,7 @@ fun TaskManagementCard(onNavigateToTab: (Int) -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onNavigateToTab(2) }, // Tab 2 is likely Tareas
+            .clickable { onNavigateToTab(3) }, // Tab 3 is Tareas
         colors = CardDefaults.cardColors(containerColor = Color.White),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -728,3 +738,42 @@ fun InventoryCanvasChart(top5: List<InventoryItem>) {
         )
     }
 }
+
+@Composable
+fun WeatherCard(weather: com.agroflow.feature.dashboard.data.CurrentWeather?) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Clima Actual", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = AppleDarkGrey)
+            Spacer(modifier = Modifier.height(12.dp))
+            if (weather == null) {
+                Box(modifier = Modifier.fillMaxWidth().height(80.dp).shimmerEffect())
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("☀️", fontSize = 32.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text("${weather.temperature}°C", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = AppleDarkGrey)
+                            Text("Viento: ${weather.windspeed} km/h", fontSize = 14.sp, color = AppleTextSecondary)
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        val recommendation = if (weather.weathercode in listOf(0,1,2)) "Ideal para labores" else "Posible lluvia"
+                        Text(recommendation, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (recommendation.contains("Ideal")) AppleGreen else AppleRed)
+                    }
+                }
+            }
+        }
+    }
+}
+
+

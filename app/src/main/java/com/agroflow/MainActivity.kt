@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -90,98 +91,116 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         
-                        when (currentScreen) {
-                            NavScreen.LANDING -> {
-                                com.agroflow.feature.auth.presentation.ui.IndexScreen(
-                                    onNavigateToLogin = { currentScreen = NavScreen.LOGIN },
-                                    onNavigateToRegistroCliente = { currentScreen = NavScreen.REGISTRO_CLIENTE }
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = currentScreen,
+                            transitionSpec = {
+                                (androidx.compose.animation.slideInHorizontally(
+                                    animationSpec = androidx.compose.animation.core.tween(300)
+                                ) { width -> width } + androidx.compose.animation.fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(300)
+                                )).togetherWith(
+                                    androidx.compose.animation.slideOutHorizontally(
+                                        animationSpec = androidx.compose.animation.core.tween(300)
+                                    ) { width -> -width } + androidx.compose.animation.fadeOut(
+                                        animationSpec = androidx.compose.animation.core.tween(300)
+                                    )
                                 )
-                            }
-                            NavScreen.REGISTRO_CLIENTE -> {
-                                com.agroflow.feature.auth.presentation.ui.RegistroClienteScreen(
-                                    onNavigateToLogin = { currentScreen = NavScreen.LOGIN }
-                                )
-                            }
-                            NavScreen.DASHBOARD -> {
-                                val roleId = SessionManager.roleId?.lowercase() ?: ""
-                                val isEmpleado = roleId == SessionManager.ROLE_TRABAJADOR.lowercase() || roleId.contains("empleado") || roleId.contains("trabajador") || roleId == "2"
-                                val isCliente = roleId == SessionManager.ROLE_CLIENTE.lowercase() || roleId.contains("cliente") || roleId == "3"
-                                val isAdmin = roleId == SessionManager.ROLE_ADMIN.lowercase()
-                                
-                                if (isAdmin) {
-                                    com.agroflow.feature.admin.presentation.ui.AdminDashboardScreen(
-                                        onNavigateToManageUsers = { currentScreen = NavScreen.ADMIN_MANAGE_USERS },
-                                        onLogout = { 
-                                            SessionManager.clearSession()
-                                            val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
-                                            intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                            startActivity(intent)
-                                            finish()
-                                        }
+                            },
+                            label = "ScreenTransition"
+                        ) { screen ->
+                            when (screen) {
+                                NavScreen.LANDING -> {
+                                    com.agroflow.feature.auth.presentation.ui.IndexScreen(
+                                        onNavigateToLogin = { currentScreen = NavScreen.LOGIN },
+                                        onNavigateToRegistroCliente = { currentScreen = NavScreen.REGISTRO_CLIENTE }
                                     )
-                                } else if (isEmpleado) {
-                                    com.agroflow.feature.empleado.presentation.ui.EmpleadoDashboardScreen(
-                                        onLogout = { 
-                                            SessionManager.clearSession()
-                                            val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
-                                            intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                            startActivity(intent)
-                                            finish()
-                                        }
+                                }
+                                NavScreen.REGISTRO_CLIENTE -> {
+                                    com.agroflow.feature.auth.presentation.ui.RegistroClienteScreen(
+                                        onNavigateToLogin = { currentScreen = NavScreen.LOGIN }
                                     )
-                                } else if (isCliente) {
-                                    com.agroflow.feature.vitrina.presentation.ui.VitrinaScreen(
-                                        onLogout = { 
-                                            SessionManager.clearSession()
-                                            val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
-                                            intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                            startActivity(intent)
-                                            finish()
-                                        }
-                                    )
-                                } else {
-                                    DashboardScreen(
-                                        onLogout = { 
-                                            SessionManager.clearSession()
-                                            val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
-                                            intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                            startActivity(intent)
-                                            finish()
+                                }
+                                NavScreen.DASHBOARD -> {
+                                    val roleId = SessionManager.roleId?.lowercase() ?: ""
+                                    val isEmpleado = roleId == SessionManager.ROLE_TRABAJADOR.lowercase() || roleId.contains("empleado") || roleId.contains("trabajador") || roleId == "2"
+                                    val isCliente = roleId == SessionManager.ROLE_CLIENTE.lowercase() || roleId.contains("cliente") || roleId == "3"
+                                    val isAdmin = roleId == SessionManager.ROLE_ADMIN.lowercase()
+                                    
+                                    if (isAdmin) {
+                                        com.agroflow.feature.admin.presentation.ui.AdminDashboardScreen(
+                                            onNavigateToManageUsers = { currentScreen = NavScreen.ADMIN_MANAGE_USERS },
+                                            onLogout = { 
+                                                SessionManager.clearSession()
+                                                val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
+                                                intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                                startActivity(intent)
+                                                finish()
+                                            }
+                                        )
+                                    } else if (isEmpleado) {
+                                        com.agroflow.feature.empleado.presentation.ui.EmpleadoDashboardScreen(
+                                            onLogout = { 
+                                                SessionManager.clearSession()
+                                                val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
+                                                intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                                startActivity(intent)
+                                                finish()
+                                            }
+                                        )
+                                    } else if (isCliente) {
+                                        com.agroflow.feature.vitrina.presentation.ui.VitrinaScreen(
+                                            onLogout = { 
+                                                SessionManager.clearSession()
+                                                val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
+                                                intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                                startActivity(intent)
+                                                finish()
+                                            }
+                                        )
+                                    } else {
+                                        DashboardScreen(
+                                            onLogout = { 
+                                                SessionManager.clearSession()
+                                                val intent = android.content.Intent(this@MainActivity, MainActivity::class.java)
+                                                intent.flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                                                startActivity(intent)
+                                                finish()
+                                            }
+                                        )
+                                    }
+                                }
+                                NavScreen.LOGIN -> {
+                                    LoginScreen(
+                                        onLoginSuccess = {
+                                            currentScreen = NavScreen.DASHBOARD
+                                            android.widget.Toast.makeText(
+                                                this@MainActivity,
+                                                "Bienvenido a AgroFlow",
+                                                android.widget.Toast.LENGTH_LONG
+                                            ).show()
+                                        },
+                                        onRecoverPasswordClick = {
+                                            currentScreen = NavScreen.RECOVER_PASSWORD
+                                        },
+                                        onNavigateToRegister = {
+                                            currentScreen = NavScreen.REGISTRO_CLIENTE
                                         }
                                     )
                                 }
-                            }
-                            NavScreen.LOGIN -> {
-                                LoginScreen(
-                                    onLoginSuccess = {
-                                        currentScreen = NavScreen.DASHBOARD
-                                        android.widget.Toast.makeText(
-                                            this@MainActivity,
-                                            "Bienvenido a AgroFlow",
-                                            android.widget.Toast.LENGTH_LONG
-                                        ).show()
-                                    },
-                                    onRecoverPasswordClick = {
-                                        currentScreen = NavScreen.RECOVER_PASSWORD
-                                    },
-                                    onNavigateToRegister = {
-                                        currentScreen = NavScreen.REGISTRO_CLIENTE
-                                    }
-                                )
-                            }
-                            NavScreen.RECOVER_PASSWORD -> {
-                                RecoverPasswordScreen(
-                                    onBackToLogin = {
-                                        currentScreen = NavScreen.LOGIN
-                                    }
-                                )
-                            }
-                            NavScreen.ADMIN_MANAGE_USERS -> {
-                                com.agroflow.feature.admin.presentation.ui.AdminManageUsersScreen(
-                                    onBack = {
-                                        currentScreen = NavScreen.DASHBOARD
-                                    }
-                                )
+                                NavScreen.RECOVER_PASSWORD -> {
+                                    RecoverPasswordScreen(
+                                        onBackToLogin = {
+                                            currentScreen = NavScreen.LOGIN
+                                        }
+                                    )
+                                }
+                                NavScreen.ADMIN_MANAGE_USERS -> {
+                                    com.agroflow.feature.admin.presentation.ui.AdminManageUsersScreen(
+                                        onBack = {
+                                            currentScreen = NavScreen.DASHBOARD
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

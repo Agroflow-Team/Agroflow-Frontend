@@ -2,8 +2,9 @@ package com.agroflow.feature.empleado.presentation.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
@@ -41,7 +42,11 @@ fun WorkerInventoryScreen(viewModel: EmpleadoViewModel) {
             modifier = Modifier.padding(bottom = 16.dp)
         )
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             items(items) { item ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -50,35 +55,46 @@ fun WorkerInventoryScreen(viewModel: EmpleadoViewModel) {
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     border = BorderStroke(1.dp, Color(0xFF81C784))
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier
+                            .padding(16.dp)
+                            .fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                modifier = Modifier.size(50.dp),
-                                shape = CircleShape,
-                                color = Color(0xFFE8F5E9)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("🌾", style = MaterialTheme.typography.titleLarge)
-                                }
-                            }
-                            Spacer(Modifier.width(16.dp))
-                            Column {
-                                Text(
-                                    text = item.nombreItem, 
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = Color(0xFF2E7D32)
-                                )
-                                Text(
-                                    text = "Stock: ${item.cantidad} ${item.unidadMedida}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.Gray
-                                )
+                        Surface(
+                            modifier = Modifier.size(56.dp),
+                            shape = CircleShape,
+                            color = Color(0xFFE8F5E9)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("🌾", style = MaterialTheme.typography.headlineSmall)
                             }
                         }
+                        
+                        Spacer(Modifier.height(12.dp))
+                        
+                        Text(
+                            text = item.nombreItem, 
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF2E7D32),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        
+                        Text(
+                            text = item.tipo.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFF81C784)
+                        )
+                        
+                        Spacer(Modifier.height(8.dp))
+                        
+                        Text(
+                            text = " ",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFF2E7D32)
+                        )
+                        
+                        Spacer(Modifier.height(16.dp))
                         
                         Button(
                             onClick = {
@@ -87,9 +103,10 @@ fun WorkerInventoryScreen(viewModel: EmpleadoViewModel) {
                                 showDialog = true
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C)),
-                            shape = RoundedCornerShape(12.dp)
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Usar", color = Color.White)
+                            Text("Usar", color = Color.White, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -103,12 +120,12 @@ fun WorkerInventoryScreen(viewModel: EmpleadoViewModel) {
             title = { Text("Usar Insumo") },
             text = {
                 Column {
-                    Text("¿Cuánto deseas descontar del inventario de ${selectedItem!!.nombreItem}?")
+                    Text("¿Cuánto deseas descontar del inventario de ?")
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = inputAmount,
                         onValueChange = { inputAmount = it },
-                        label = { Text("Cantidad (${selectedItem!!.unidadMedida})") },
+                        label = { Text("Cantidad ()") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
                 }
@@ -119,7 +136,7 @@ fun WorkerInventoryScreen(viewModel: EmpleadoViewModel) {
                         val amount = inputAmount.toDoubleOrNull() ?: 0.0
                         if (amount > 0 && amount <= selectedItem!!.cantidad) {
                             viewModel.updateInsumoStock(selectedItem!!.id!!, amount) {
-                                viewModel.loadTasks() // or loadInventory, wait loadTasks already loads inventory
+                                viewModel.loadTasks()
                             }
                         }
                         showDialog = false

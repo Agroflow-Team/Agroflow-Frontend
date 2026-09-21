@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -60,6 +62,34 @@ fun WorkerHomeScreen(viewModel: EmpleadoViewModel, onNavigateToTasks: () -> Unit
                 }
                 IconButton(onClick = { viewModel.loadTasks() }) {
                     Icon(androidx.compose.material.icons.Icons.Default.Refresh, contentDescription = "Refrescar", tint = AgroFlowGreen)
+                }
+            }
+        }
+
+        // Fichaje (Clock-In)
+        item {
+            var isClockedIn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = if (isClockedIn) Color(0xFFE8F5E9) else Color.White),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+            ) {
+                Row(modifier = Modifier.padding(20.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("Fichaje", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AppleDarkGrey)
+                        Text(if (isClockedIn) "Jornada Activa" else "Jornada Finalizada", color = if (isClockedIn) AgroFlowGreen else Color.Gray, fontSize = 14.sp)
+                    }
+                    Button(
+                        onClick = {
+                            isClockedIn = !isClockedIn
+                            android.widget.Toast.makeText(context, if (isClockedIn) "Jornada Iniciada" else "Jornada Finalizada", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = if (isClockedIn) Color(0xFFFF453A) else AgroFlowGreen)
+                    ) {
+                        Text(if (isClockedIn) "Terminar Jornada" else "Iniciar Jornada")
+                    }
                 }
             }
         }
@@ -173,9 +203,18 @@ fun TaskPieChart(completed: Int, inProgress: Int, pending: Int) {
         return
     }
 
-    val completedAngle = (completed.toFloat() / total) * 360f
-    val inProgressAngle = (inProgress.toFloat() / total) * 360f
-    val pendingAngle = (pending.toFloat() / total) * 360f
+    // Animation progress
+    val progress = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(total) {
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 1500, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        )
+    }
+
+    val completedAngle = (completed.toFloat() / total) * 360f * progress.value
+    val inProgressAngle = (inProgress.toFloat() / total) * 360f * progress.value
+    val pendingAngle = (pending.toFloat() / total) * 360f * progress.value
 
     val completedColor = Color(0xFF34C759) // Verde
     val inProgressColor = Color(0xFF007AFF) // Azul
