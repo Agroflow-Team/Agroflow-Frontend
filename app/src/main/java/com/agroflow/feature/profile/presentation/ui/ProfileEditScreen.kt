@@ -41,7 +41,14 @@ fun ProfileEditScreen(
     var direccion by remember { mutableStateOf(SessionManager.userAddress ?: "") }
     var savedMessage by remember { mutableStateOf<String?>(null) }
     var isError by remember { mutableStateOf(false) }
-    var photoUri by remember { mutableStateOf<android.net.Uri?>(SessionManager.userPhotoUri?.let { android.net.Uri.parse(it) }) }
+    var photoUri by remember { 
+        mutableStateOf<android.net.Uri?>(
+            SessionManager.userPhotoUri?.let { url ->
+                if (url.startsWith("http")) android.net.Uri.parse(url)
+                else android.net.Uri.parse(SessionManager.baseUrl + url.removePrefix("/"))
+            }
+        ) 
+    }
     var isSaving by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(

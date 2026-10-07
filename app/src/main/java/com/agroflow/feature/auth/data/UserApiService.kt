@@ -42,6 +42,9 @@ interface UserApiService {
     @POST("api/users/cliente")
     suspend fun createCliente(@Body request: CreateUserRequest): Response<CreateUserResponse>
 
+    @POST("api/users/agricultor")
+    suspend fun createAgricultor(@Body request: CreateUserRequest): Response<CreateUserResponse>
+
     @PUT("api/users/profile")
     suspend fun updateProfile(@Body request: UpdateUserRequest): Response<Void>
 

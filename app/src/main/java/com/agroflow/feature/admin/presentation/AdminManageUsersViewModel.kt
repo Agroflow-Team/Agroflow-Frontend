@@ -24,19 +24,15 @@ class AdminManageUsersViewModel : ViewModel() {
         viewModelScope.launch {
             uiState = ManageUsersUiState.Loading
             try {
-                // Role handling according to the backend
-                val roleId = if (rol == "Administrador") {
-                    com.agroflow.core.session.SessionManager.ROLE_ADMIN
-                } else {
-                    com.agroflow.core.session.SessionManager.ROLE_AGRICULTOR
-                }
-                val request = CreateUserRequest(nombre, correo, contrasena, roleId)
+                val roleParam = if (rol == "Administrador") "ADMIN" else "AGRICULTOR"
+                val request = CreateUserRequest(nombre, correo, contrasena, roleParam)
                 val response = RetrofitClient.userApi.createAdminUser(request)
 
                 if (response.isSuccessful) {
                     uiState = ManageUsersUiState.Success
                 } else {
-                    uiState = ManageUsersUiState.Error("Error: ${response.code()}")
+                    val errorMsg = response.errorBody()?.string() ?: "Error ${response.code()}"
+                    uiState = ManageUsersUiState.Error(errorMsg)
                 }
             } catch (e: Exception) {
                 uiState = ManageUsersUiState.Error("Error de red: ${e.message}")

@@ -141,8 +141,8 @@ fun MisPublicacionesScreen(
             publicacion = pub,
             fincaId = fincaId ?: "",
             onDismiss = { publicacionToEdit = null },
-            onEdit = { request ->
-                viewModel.updatePublicacion(pub.id, request) {
+            onEdit = { request, uri ->
+                viewModel.updatePublicacionWithImage(pub.id, context, uri, request) {
                     publicacionToEdit = null
                 }
             }
@@ -482,7 +482,7 @@ fun EditPublicacionDialog(
     publicacion: Publicacion,
     fincaId: String,
     onDismiss: () -> Unit,
-    onEdit: (CreatePublicacionRequest) -> Unit
+    onEdit: (CreatePublicacionRequest, android.net.Uri?) -> Unit
 ) {
     val context = LocalContext.current
     
@@ -508,6 +508,7 @@ fun EditPublicacionDialog(
     var telefono by remember { mutableStateOf(initialPhone) }
     var ubicacion by remember { mutableStateOf(initialLocation) }
     var selectedImagePath by remember { mutableStateOf<String?>(publicacion.imagenUrl) }
+    var imageUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
     val textFieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = AppleDarkGrey,
@@ -525,20 +526,8 @@ fun EditPublicacionDialog(
         contract = androidx.activity.result.contract.ActivityResultContracts.GetContent()
     ) { uri: android.net.Uri? ->
         if (uri != null) {
-            try {
-                val imagesDir = java.io.File(context.filesDir, "publicaciones_imagenes")
-                if (!imagesDir.exists()) imagesDir.mkdirs()
-                val fileName = "pub_${System.currentTimeMillis()}.jpg"
-                val destFile = java.io.File(imagesDir, fileName)
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    destFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                selectedImagePath = destFile.absolutePath
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
+            imageUri = uri
+            selectedImagePath = uri.toString()
         }
     }
 
@@ -659,8 +648,9 @@ fun EditPublicacionDialog(
                                 descripcion = finalDesc,
                                 precio = p,
                                 cantidadDisponible = c,
-                                imagenUrl = selectedImagePath
-                            )
+                                imagenUrl = if (imageUri == null) selectedImagePath else null
+                            ),
+                            imageUri
                         )
                     }
                 },

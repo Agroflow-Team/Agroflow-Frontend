@@ -145,6 +145,48 @@ class VitrinaViewModel : ViewModel() {
         }
     }
 
+    fun updatePublicacionWithImage(
+        id: String,
+        context: android.content.Context,
+        imageUri: android.net.Uri?,
+        request: CreatePublicacionRequest,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+            try {
+                var finalUrl = request.imagenUrl
+                if (imageUri != null && imageUri.scheme == "content") {
+                    val inputStream = context.contentResolver.openInputStream(imageUri)
+                    val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
+                    
+                    val file = java.io.File(context.cacheDir, "upload_${System.currentTimeMillis()}.jpg")
+                    val out = java.io.FileOutputStream(file)
+                    bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, out) 
+                    out.flush()
+                    out.close()
+
+                    val reqFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
+                    val body = okhttp3.MultipartBody.Part.createFormData("file", file.name, reqFile)
+                    
+                    val uploadResponse = apiService.uploadImage(body)
+                    val baseUrl = com.agroflow.core.session.SessionManager.baseUrl
+                    finalUrl = baseUrl + uploadResponse.url.removePrefix("/")
+                }
+
+                val finalRequest = request.copy(imagenUrl = finalUrl)
+                apiService.updatePublicacion(id, finalRequest)
+                loadMisPublicaciones(request.fincaId)
+                onSuccess()
+            } catch (e: Exception) {
+                _error.value = "Error al editar publicacin: ${e.message}"
+            } finally {
+                _isLoading.value = false
+            }
+        }
+    }
+
     fun deletePublicacion(id: String, fincaId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             _isLoading.value = true
