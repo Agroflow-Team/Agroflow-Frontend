@@ -1,43 +1,55 @@
 package com.agroflow.core.ui
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
-fun Modifier.shimmerEffect(): Modifier = composed {
-    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-    val transition = rememberInfiniteTransition(label = "shimmer_transition")
-    val startOffsetX by transition.animateFloat(
-        initialValue = -2 * size.width.toFloat(),
-        targetValue = 2 * size.width.toFloat(),
+/**
+ * Draw-phase Liquid Glass shimmer effect in cool botanical emerald-mist tones.
+ * Zero recompositions per frame and zero onGloballyPositioned relayout passes.
+ */
+fun Modifier.shimmerEffect(cornerRadius: Dp = 18.dp): Modifier = composed {
+    val transition = rememberInfiniteTransition(label = "liquid_glass_shimmer")
+    val progress by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "shimmer_translation"
+        label = "shimmer_sweep"
     )
 
-    background(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color(0xFFB8B5B5),
-                Color(0xFF8F8B8B),
-                Color(0xFFB8B5B5),
+    drawBehind {
+        val w = size.width
+        val h = size.height
+        val startX = progress * w
+        val radiusPx = cornerRadius.toPx()
+
+        drawRoundRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(0x99E1F4EB),
+                    Color(0xEBFFFFFF),
+                    Color(0x99D1FAE5)
+                ),
+                start = Offset(startX, 0f),
+                end = Offset(startX + w * 0.75f, h)
             ),
-            start = Offset(startOffsetX, 0f),
-            end = Offset(startOffsetX + size.width.toFloat(), size.height.toFloat())
+            cornerRadius = CornerRadius(radiusPx, radiusPx)
         )
-    )
-        .onGloballyPositioned {
-            size = it.size
-        }
+    }
 }

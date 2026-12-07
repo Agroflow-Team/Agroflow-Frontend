@@ -3,32 +3,80 @@ package com.agroflow.feature.vitrina.presentation.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.preference.PreferenceManager
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.ImageNotSupported
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.SubcomposeAsyncImage
+import com.agroflow.core.theme.AgroFlowDeepGreen
+import com.agroflow.core.theme.AgroFlowGreen
 import com.agroflow.core.theme.AppleDarkGrey
 import com.agroflow.core.theme.AppleGreen
+import com.agroflow.core.theme.AppleLightGrey
+import com.agroflow.core.theme.AppleRed
+import com.agroflow.core.ui.BackdropStyle
+import com.agroflow.core.ui.LiquidGlassBackdrop
+import com.agroflow.core.ui.LiquidGlassButton
+import com.agroflow.core.ui.LiquidGlassChip
+import com.agroflow.core.ui.LiquidGlassDarkCard
+import com.agroflow.core.ui.LiquidGlassEmptyState
+import com.agroflow.core.ui.parsePublicacionDescription
 import com.agroflow.feature.vitrina.data.Publicacion
 import com.agroflow.feature.vitrina.presentation.VitrinaViewModel
 import org.osmdroid.config.Configuration
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+
+private val VITRINA_FILTERS = listOf("Todos", "Frutas", "Verduras", "Menor Precio")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,75 +94,110 @@ fun VitrinaScreen(
 
     LaunchedEffect(Unit) {
         viewModel.loadPublicacionesActivas()
-        Configuration.getInstance().load(context, android.preference.PreferenceManager.getDefaultSharedPreferences(context))
+        Configuration.getInstance().load(context, PreferenceManager.getDefaultSharedPreferences(context))
     }
 
-    val filteredPublicaciones = publicaciones.filter { pub ->
-        when (selectedFilter) {
-            "Frutas" -> pub.tituloProducto.contains("Fruta", true) || pub.descripcion?.contains("Fruta", true) == true
-            "Verduras" -> pub.tituloProducto.contains("Verdura", true) || pub.descripcion?.contains("Verdura", true) == true
-            else -> true
-        }
-    }.sortedBy { pub ->
-        if (selectedFilter == "Menor Precio") pub.precio else 0.0
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Vitrina Comercial") },
-                actions = {
-                    IconButton(onClick = { isMapView = !isMapView }) {
-                        Icon(if (isMapView) Icons.Default.List else Icons.Default.Map, contentDescription = "Toggle View")
-                    }
-                    IconButton(onClick = onLogout) {
-                        Text("Salir")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            // Filters
-            LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val filters = listOf("Todos", "Frutas", "Verduras", "Menor Precio")
-                items(filters) { filter ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
-                        label = { Text(filter) }
-                    )
-                }
+    val filteredPublicaciones = remember(publicaciones, selectedFilter) {
+        val base = publicaciones.filter { pub ->
+            when (selectedFilter) {
+                "Frutas" -> pub.tituloProducto.contains("Fruta", true) || pub.descripcion?.contains("Fruta", true) == true
+                "Verduras" -> pub.tituloProducto.contains("Verdura", true) || pub.descripcion?.contains("Verdura", true) == true
+                else -> true
             }
+        }
+        if (selectedFilter == "Menor Precio") base.sortedBy { it.precio } else base
+    }
 
-            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
-                if (isLoading && publicaciones.isEmpty()) {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                } else if (!error.isNullOrEmpty()) {
-                    Text(
-                        text = error ?: "",
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.align(Alignment.Center).padding(16.dp)
-                    )
-                } else if (filteredPublicaciones.isEmpty()) {
-                    Text(
-                        text = "No hay resultados",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                } else {
-                    if (isMapView) {
-                        OsmMapView(filteredPublicaciones)
+    LiquidGlassBackdrop(style = BackdropStyle.WARM_BEIGE) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.White.copy(alpha = 0.86f)
+                    ),
+                    title = {
+                        Text(
+                            text = "Vitrina Comercial",
+                            fontWeight = FontWeight.Bold,
+                            color = AgroFlowDeepGreen
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = { isMapView = !isMapView }) {
+                            Icon(
+                                imageVector = if (isMapView) Icons.AutoMirrored.Rounded.List else Icons.Rounded.Map,
+                                contentDescription = "Cambiar vista",
+                                tint = AgroFlowGreen
+                            )
+                        }
+                        IconButton(onClick = onLogout) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = "Salir",
+                                tint = AppleRed
+                            )
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(VITRINA_FILTERS, key = { it }) { filter ->
+                        LiquidGlassChip(
+                            label = filter,
+                            selected = selectedFilter == filter,
+                            onClick = { selectedFilter = filter }
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .weight(1f)
+                ) {
+                    if (isLoading && publicaciones.isEmpty()) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = AgroFlowGreen
+                        )
+                    } else if (!error.isNullOrEmpty()) {
+                        Text(
+                            text = error ?: "",
+                            color = AppleRed,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(16.dp)
+                        )
+                    } else if (filteredPublicaciones.isEmpty()) {
+                        LiquidGlassEmptyState(
+                            icon = Icons.Rounded.Storefront,
+                            title = "No hay resultados",
+                            subtitle = "Prueba con otro filtro para explorar los productos disponibles."
+                        )
                     } else {
-                        androidx.compose.foundation.lazy.LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filteredPublicaciones) { pub ->
-                                PublicacionItem(pub, context)
+                        if (isMapView) {
+                            OsmMapView(filteredPublicaciones)
+                        } else {
+                            LazyColumn(
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                items(filteredPublicaciones, key = { it.id }) { pub ->
+                                    PublicacionItem(pub, context)
+                                }
                             }
                         }
                     }
@@ -133,13 +216,12 @@ fun OsmMapView(publicaciones: List<Publicacion>) {
             MapView(context).apply {
                 setMultiTouchControls(true)
                 controller.setZoom(6.0)
-                controller.setCenter(GeoPoint(4.5709, -74.2973)) // Colombia center
+                controller.setCenter(GeoPoint(4.5709, -74.2973))
             }
         },
         update = { map ->
             map.overlays.clear()
             publicaciones.forEach { pub ->
-                // Use dummy coordinates based on ID or hash if latitude/longitude are missing, just for demonstration
                 val hash = pub.id.hashCode()
                 val lat = 4.5709 + (hash % 100) / 100.0 * 4.0 - 2.0
                 val lon = -74.2973 + (hash % 100) / 100.0 * 4.0 - 2.0
@@ -157,108 +239,124 @@ fun OsmMapView(publicaciones: List<Publicacion>) {
     )
 }
 
-// Regex sin emojis para que no dependan de la codificación del archivo
-private val PHONE_REGEX = Regex("""(?:Tel:?|Contacto:?)\s*([0-9+\s-]+)""")
-private val LOCATION_REGEX = Regex("""Ubicaci[oó]n:?\s*([^\n\r]+)""")
-
 @Composable
 fun PublicacionItem(pub: Publicacion, context: Context) {
-    val desc = pub.descripcion.orEmpty()
-    val phoneMatch = PHONE_REGEX.find(desc)
-    val extractedPhone = phoneMatch?.groupValues?.get(1)?.trim()?.replace(" ", "")?.replace("-", "")
-        ?.takeIf { it.isNotBlank() }
+    val meta = remember(pub.descripcion) { parsePublicacionDescription(pub.descripcion) }
+    val extractedPhone = meta.phone?.replace(" ", "")?.replace("-", "")?.takeIf { it.isNotBlank() }
+    val extractedLocation = meta.location
+    val cleanDescription = meta.cleanDescription
 
-    val locationMatch = LOCATION_REGEX.find(desc)
-    val extractedLocation = locationMatch?.groupValues?.get(1)?.trim()
-
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = AppleDarkGrey)
+    LiquidGlassDarkCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        cornerRadius = 24.dp
     ) {
-        Column {
-            if (!pub.imagenUrl.isNullOrBlank()) {
-                val fullImageUrl = if (pub.imagenUrl.startsWith("http")) pub.imagenUrl
-                                   else com.agroflow.core.session.SessionManager.baseUrl + pub.imagenUrl.removePrefix("/")
-                coil.compose.SubcomposeAsyncImage(
-                    model = fullImageUrl,
-                    contentDescription = "Imagen del producto",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    loading = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(color = AppleGreen)
-                        }
-                    },
-                    error = {
-                        Box(Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
-                            Text("\uD83C\uDF3E Imagen no disponible", color = Color.LightGray)
+        if (!pub.imagenUrl.isNullOrBlank()) {
+            val fullImageUrl = resolveImageUrl(pub.imagenUrl)
+            SubcomposeAsyncImage(
+                model = fullImageUrl,
+                contentDescription = "Imagen del producto",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                contentScale = ContentScale.Crop,
+                loading = {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(AppleLightGrey),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = AppleGreen)
+                    }
+                },
+                error = {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(AppleLightGrey),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Rounded.ImageNotSupported,
+                                contentDescription = null,
+                                tint = Color.LightGray,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text("Imagen no disponible", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
                         }
                     }
+                }
+            )
+        }
+
+        Column(modifier = Modifier.padding(18.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = pub.tituloProducto,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "\$${pub.precio}",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = AppleGreen,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = pub.tituloProducto,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "\$${pub.precio}",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AppleGreen,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
+            if (cleanDescription.isNotBlank()) {
                 Spacer(modifier = Modifier.height(8.dp))
-
                 Text(
-                    text = desc,
+                    text = cleanDescription,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.LightGray
+                    color = Color.White.copy(alpha = 0.78f)
                 )
+            }
 
-                if (extractedLocation != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("\uD83D\uDCCD ", fontSize = 16.sp)
-                        Text(
-                            text = extractedLocation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White
-                        )
-                    }
+            if (extractedLocation != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocationOn,
+                        contentDescription = null,
+                        tint = AppleGreen,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = extractedLocation,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
                 }
+            }
 
-                if (extractedPhone != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$extractedPhone"))
-                            context.startActivity(intent)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = AppleGreen),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "Contactar ($extractedPhone)",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
+            if (extractedPhone != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LiquidGlassButton(
+                    text = "Contactar ($extractedPhone)",
+                    icon = Icons.Rounded.Phone,
+                    containerColor = AppleGreen,
+                    contentColor = AppleDarkGrey,
+                    modifier = Modifier.fillMaxWidth(),
+                    height = 48.dp,
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$extractedPhone"))
+                        context.startActivity(intent)
                     }
-                }
+                )
             }
         }
     }

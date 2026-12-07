@@ -94,15 +94,19 @@ class MainActivity : ComponentActivity() {
                         androidx.compose.animation.AnimatedContent(
                             targetState = currentScreen,
                             transitionSpec = {
+                                val easing = androidx.compose.animation.core.FastOutSlowInEasing
                                 (androidx.compose.animation.slideInHorizontally(
-                                    animationSpec = androidx.compose.animation.core.tween(300)
-                                ) { width -> width } + androidx.compose.animation.fadeIn(
-                                    animationSpec = androidx.compose.animation.core.tween(300)
+                                    animationSpec = androidx.compose.animation.core.tween(340, easing = easing)
+                                ) { width -> width / 5 } + androidx.compose.animation.fadeIn(
+                                    animationSpec = androidx.compose.animation.core.tween(280, easing = easing)
+                                ) + androidx.compose.animation.scaleIn(
+                                    initialScale = 0.97f,
+                                    animationSpec = androidx.compose.animation.core.tween(340, easing = easing)
                                 )).togetherWith(
                                     androidx.compose.animation.slideOutHorizontally(
-                                        animationSpec = androidx.compose.animation.core.tween(300)
-                                    ) { width -> -width } + androidx.compose.animation.fadeOut(
-                                        animationSpec = androidx.compose.animation.core.tween(300)
+                                        animationSpec = androidx.compose.animation.core.tween(260, easing = easing)
+                                    ) { width -> -width / 6 } + androidx.compose.animation.fadeOut(
+                                        animationSpec = androidx.compose.animation.core.tween(200)
                                     )
                                 )
                             },

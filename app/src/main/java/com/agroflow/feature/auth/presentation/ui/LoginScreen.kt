@@ -1,26 +1,62 @@
 package com.agroflow.feature.auth.presentation.ui
 
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -30,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +78,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.agroflow.R
+import com.agroflow.core.theme.AgroFlowBackground
+import com.agroflow.core.theme.AgroFlowDeepGreen
+import com.agroflow.core.theme.AgroFlowGreen
+import com.agroflow.core.theme.AgroFlowOliveGreen
+import com.agroflow.core.theme.AgroFlowOverlayGreen
+import com.agroflow.core.theme.AppleRed
+import com.agroflow.core.theme.AppleTextSecondary
+import com.agroflow.core.ui.LiquidGlassAnimatedEntry
+import com.agroflow.core.ui.LiquidGlassButton
+import com.agroflow.core.ui.LiquidGlassCard
+import com.agroflow.core.ui.liquidGlassTextFieldColors
 import com.agroflow.feature.auth.presentation.AuthViewModel
 import com.agroflow.feature.auth.presentation.LoginUiState
 import kotlin.math.PI
@@ -55,7 +103,7 @@ fun LoginScreen(
     onRecoverPasswordClick: () -> Unit = {}
 ) {
     val uiState = viewModel.uiState
-    
+
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -70,81 +118,92 @@ fun LoginScreen(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        // Fondo general
+        // Fondo general preservado
         Image(
             painter = painterResource(id = R.drawable.bg_butterflies),
             contentDescription = "Background",
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
-        
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF2C4A22).copy(alpha = 0.85f))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            AgroFlowOverlayGreen.copy(alpha = 0.80f),
+                            AgroFlowDeepGreen.copy(alpha = 0.86f)
+                        )
+                    )
+                )
         )
 
-        // Mariposas animadas flotando
+        // Mariposas animadas optimizadas
         AnimatedButterflies()
 
-        // Contenedor central translúcido
-        Card(
+        // Contenedor central Apple Liquid Glass con entrada animada
+        LiquidGlassAnimatedEntry(
+            index = 0,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(32.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.6f))
+                .padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 28.dp,
+                elevation = 16.dp,
+                contentPadding = PaddingValues(24.dp)
+            ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Logo
+                // Logo con aro de cristal especular
                 Box(
                     modifier = Modifier
-                        .size(110.dp)
+                        .size(104.dp)
+                        .shadow(10.dp, CircleShape, ambientColor = AgroFlowDeepGreen.copy(alpha = 0.25f))
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.9f)),
+                        .background(Color.White.copy(alpha = 0.92f))
+                        .border(2.dp, Color.White, CircleShape)
+                        .padding(6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_logo),
                         contentDescription = "Logo",
                         modifier = Modifier
-                            .size(90.dp)
+                            .fillMaxSize()
                             .clip(CircleShape),
                         contentScale = ContentScale.Crop
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 Text(
                     text = "Bienvenido a AgroFlow",
-                    color = Color(0xFF1B5E20),
-                    fontSize = 24.sp,
+                    color = AgroFlowDeepGreen,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
-                
-                Spacer(modifier = Modifier.height(32.dp))
-                
-                val textFieldColors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.White.copy(alpha = 0.8f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.8f),
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    disabledIndicatorColor = Color.Transparent,
-                    focusedTextColor = Color(0xFF1B5E20),
-                    unfocusedTextColor = Color.Black,
-                    focusedPlaceholderColor = Color.Gray,
-                    unfocusedPlaceholderColor = Color.Gray,
-                    cursorColor = Color(0xFF1B5E20),
-                    focusedTrailingIconColor = Color(0xFF1B5E20),
-                    unfocusedTrailingIconColor = Color.Gray
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Inicia sesión para gestionar tu campo",
+                    color = AppleTextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(26.dp))
+
+                val textFieldColors = liquidGlassTextFieldColors(
+                    containerColor = Color.White.copy(alpha = 0.84f),
+                    focusedTextColor = AgroFlowDeepGreen
                 )
 
                 // Correo electrónico
@@ -152,201 +211,221 @@ fun LoginScreen(
                     value = email,
                     onValueChange = { email = it },
                     placeholder = { Text("Correo electrónico") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, AgroFlowGreen.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
+                    shape = RoundedCornerShape(16.dp),
                     colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Contraseña
                 TextField(
                     value = password,
                     onValueChange = { password = it },
                     placeholder = { Text("Contraseña") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, AgroFlowGreen.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
+                    shape = RoundedCornerShape(16.dp),
                     colors = textFieldColors,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     trailingIcon = {
-                        val image = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                        val image = if (passwordVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(imageVector = image, contentDescription = "Toggle password visibility")
+                            Icon(imageVector = image, contentDescription = "Mostrar u ocultar contraseña")
                         }
                     }
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
                 if (uiState is LoginUiState.Error) {
-                    Text(
-                        text = uiState.message,
-                        color = Color(0xFFFF453A), // AppleRed
-                        fontSize = 14.sp,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(AppleRed.copy(alpha = 0.10f))
+                            .border(1.dp, AppleRed.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = AppleRed,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uiState.message,
+                            color = AppleRed,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 if (uiState is LoginUiState.Loading) {
-                    Box(modifier = Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(80.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         RunningPlantAnimation()
                     }
                 } else {
-                    Button(
+                    LiquidGlassButton(
+                        text = "Iniciar Sesión",
                         onClick = { viewModel.login(email, password) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedCornerShape(25.dp), // Forma de píldora
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF558B2F)) // Verde oliva/hoja
-                    ) {
-                        Text("Iniciar Sesión", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+                        icon = Icons.AutoMirrored.Rounded.Login,
+                        containerColor = AgroFlowOliveGreen,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 54.dp
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 TextButton(onClick = onNavigateToRegister) {
-                    Text("Registrarse", color = Color(0xFF1B5E20), fontWeight = FontWeight.Bold)
+                    Text("Registrarse", color = AgroFlowDeepGreen, fontWeight = FontWeight.Bold)
                 }
                 TextButton(onClick = onRecoverPasswordClick) {
-                    Text("Olvidé mi contraseña", color = Color.DarkGray, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Olvidé mi contraseña",
+                        color = AppleTextSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
+        }
         }
     }
 }
 
+private data class ButterflySpec(
+    val color: Color,
+    val scale: Float,
+    val yFactor: Float,
+    val amplitude: Float,
+    val phaseOffset: Float,
+    val reverse: Boolean
+)
+
+private val BUTTERFLY_SPECS = listOf(
+    ButterflySpec(Color(0xFF10B981), 1.05f, 0.18f, 160f, 0.0f, false),
+    ButterflySpec(Color(0xFF34D399), 0.85f, 0.72f, 200f, 1.4f, true),
+    ButterflySpec(Color(0xFF6EE7B7), 0.95f, 0.86f, 140f, 2.8f, false),
+    ButterflySpec(Color(0xFFA7F3D0), 0.75f, 0.32f, 150f, 4.1f, true),
+    ButterflySpec(Color(0xFF15805A), 1.10f, 0.52f, 180f, 5.2f, false)
+)
+
+/**
+ * Optimized ambient butterfly canvas: uses a single shared clock + wing flap
+ * (2 animators instead of 9) and reads state strictly in draw phase.
+ */
 @Composable
 fun AnimatedButterflies() {
     val infiniteTransition = rememberInfiniteTransition(label = "butterflies")
 
-    val b1Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(12000, easing = LinearEasing)),
-        label = "b1"
-    )
-    val b2Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(15000, easing = LinearEasing)),
-        label = "b2"
-    )
-    val b3Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(10000, easing = LinearEasing)),
-        label = "b3"
-    )
-    val b4Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
+    val clock by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(18000, easing = LinearEasing)),
-        label = "b4"
+        label = "clock"
     )
-    val b5Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
-        label = "b5"
-    )
-    val b6Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(17000, easing = LinearEasing)),
-        label = "b6"
-    )
-    val b7Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing)),
-        label = "b7"
-    )
-    val b8Phase by infiniteTransition.animateFloat(
-        initialValue = 0f, targetValue = 2f * PI.toFloat(),
-        animationSpec = infiniteRepeatable(tween(19000, easing = LinearEasing)),
-        label = "b8"
-    )
-    
     val flap by infiniteTransition.animateFloat(
-        initialValue = 0.1f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.2f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(220, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "flap"
     )
 
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .drawWithCache {
+                val twoPi = (2.0 * PI).toFloat()
+                onDrawBehind {
+                    val w = size.width
+                    val h = size.height
+                    val currentFlap = flap
+                    val currentClock = clock
 
-        val x1 = (b1Phase / (2f * PI.toFloat())) * (w + 400f) - 200f
-        val y1 = h * 0.2f + sin(b1Phase.toDouble()).toFloat() * 300f
-        val rot1 = 20f * cos(b1Phase.toDouble()).toFloat() + 45f 
-        
-        val x2 = w + 200f - (b2Phase / (2f * PI.toFloat())) * (w + 400f)
-        val y2 = h * 0.7f + cos(b2Phase.toDouble()).toFloat() * 400f
-        val rot2 = -20f * sin(b2Phase.toDouble()).toFloat() - 45f
+                    for (spec in BUTTERFLY_SPECS) {
+                        val t = (currentClock + spec.phaseOffset / twoPi) % 1f
+                        val angle = t * twoPi
+                        val x = if (spec.reverse) {
+                            w + 140f - t * (w + 280f)
+                        } else {
+                            t * (w + 280f) - 140f
+                        }
+                        val y = h * spec.yFactor + sin(angle.toDouble()).toFloat() * spec.amplitude
+                        val rot = (if (spec.reverse) -1f else 1f) * (18f * cos(angle.toDouble()).toFloat() + 35f)
+                        val wingColor = spec.color.copy(alpha = 0.52f)
+                        val lowerWingColor = spec.color.copy(alpha = 0.38f)
 
-        val x3 = (b3Phase / (2f * PI.toFloat())) * (w + 400f) - 200f
-        val y3 = h * 0.85f - sin((b3Phase * 2f).toDouble()).toFloat() * 250f
-        val rot3 = 15f * cos(b3Phase.toDouble()).toFloat() + 30f
-
-        val x4 = w + 200f - (b4Phase / (2f * PI.toFloat())) * (w + 400f)
-        val y4 = h * 0.3f - cos(b4Phase.toDouble()).toFloat() * 250f
-        val rot4 = -15f * cos(b4Phase.toDouble()).toFloat() - 30f
-
-        val x5 = (b5Phase / (2f * PI.toFloat())) * (w + 400f) - 200f
-        val y5 = h * 0.5f + sin((b5Phase * 1.5f).toDouble()).toFloat() * 350f
-        val rot5 = 25f * cos(b5Phase.toDouble()).toFloat() + 60f 
-        
-        val x6 = w + 200f - (b6Phase / (2f * PI.toFloat())) * (w + 400f)
-        val y6 = h * 0.1f + cos((b6Phase * 1.2f).toDouble()).toFloat() * 200f
-        val rot6 = -25f * sin(b6Phase.toDouble()).toFloat() - 60f
-
-        val x7 = (b7Phase / (2f * PI.toFloat())) * (w + 400f) - 200f
-        val y7 = h * 0.9f - sin(b7Phase.toDouble()).toFloat() * 300f
-        val rot7 = 10f * cos(b7Phase.toDouble()).toFloat() + 15f
-
-        val x8 = w + 200f - (b8Phase / (2f * PI.toFloat())) * (w + 400f)
-        val y8 = h * 0.6f - cos((b8Phase * 1.8f).toDouble()).toFloat() * 300f
-        val rot8 = -10f * cos(b8Phase.toDouble()).toFloat() - 15f
-
-        fun drawButterfly(color: Color, scaleVal: Float, x: Float, y: Float, rotationVal: Float) {
-            withTransform({
-                translate(left = x, top = y)
-                rotate(rotationVal)
-                val baseScale = scaleVal * 3.5f 
-                scale(baseScale, baseScale)
-            }) {
-                withTransform({ scale(flap, 1f, Offset(0f, 0f)) }) {
-                    drawOval(color = color, topLeft = Offset(-15f, -20f), size = Size(15f, 25f))
-                    drawOval(color = color, topLeft = Offset(0f, -20f), size = Size(15f, 25f))
-                    drawOval(color = color.copy(alpha = 0.8f), topLeft = Offset(-12f, 2f), size = Size(12f, 18f))
-                    drawOval(color = color.copy(alpha = 0.8f), topLeft = Offset(0f, 2f), size = Size(12f, 18f))
+                        withTransform({
+                            translate(left = x, top = y)
+                            rotate(rot)
+                            val baseScale = spec.scale * 3.0f
+                            scale(baseScale, baseScale)
+                        }) {
+                            withTransform({ scale(currentFlap, 1f, Offset.Zero) }) {
+                                drawOval(color = wingColor, topLeft = Offset(-15f, -20f), size = Size(15f, 25f))
+                                drawOval(color = wingColor, topLeft = Offset(0f, -20f), size = Size(15f, 25f))
+                                drawOval(color = lowerWingColor, topLeft = Offset(-12f, 2f), size = Size(12f, 18f))
+                                drawOval(color = lowerWingColor, topLeft = Offset(0f, 2f), size = Size(12f, 18f))
+                            }
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.45f),
+                                start = Offset(0f, -12f),
+                                end = Offset(0f, 15f),
+                                strokeWidth = 2.5f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
                 }
-                drawLine(color = Color.DarkGray, start = Offset(0f, -12f), end = Offset(0f, 15f), strokeWidth = 3f, cap = StrokeCap.Round)
             }
-        }
-        
-        drawButterfly(Color(0xFF1B5E20), 1.2f, x1, y1, rot1)
-        drawButterfly(Color(0xFF2E7D32), 0.9f, x2, y2, rot2)
-        drawButterfly(Color(0xFF388E3C), 1f, x3, y3, rot3)
-        drawButterfly(Color(0xFF4CAF50), 0.7f, x4, y4, rot4)
-        drawButterfly(Color(0xFF66BB6A), 1.1f, x5, y5, rot5)
-        drawButterfly(Color(0xFF81C784), 0.8f, x6, y6, rot6)
-        drawButterfly(Color(0xFFA5D6A7), 1.3f, x7, y7, rot7)
-        drawButterfly(Color(0xFF1B5E20), 0.95f, x8, y8, rot8)
-    }
+    )
 }
 
+/**
+ * Optimized RunningPlantAnimation: caches all vector Paths once per size change
+ * inside drawWithCache and translates using draw-phase graphicsLayer (0 Path allocs/frame).
+ */
 @Composable
 fun RunningPlantAnimation(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "plant_animation")
-    
+
     val offsetY by infiniteTransition.animateFloat(
         initialValue = 0f,
-        targetValue = -15f,
+        targetValue = -12f,
         animationSpec = infiniteRepeatable(
-            animation = tween(250, easing = FastOutSlowInEasing),
+            animation = tween(280, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "offsetY"
@@ -356,111 +435,106 @@ fun RunningPlantAnimation(modifier: Modifier = Modifier) {
         initialValue = -25f,
         targetValue = 25f,
         animationSpec = infiniteRepeatable(
-            animation = tween(250, easing = LinearEasing),
+            animation = tween(280, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "legSwing"
     )
 
-    Canvas(modifier = modifier
-        .size(100.dp)
-        .offset(y = offsetY.dp)
-    ) {
-        val strokeWidth = 5f
-        
-        // Draw Legs
-        rotate(legSwing, pivot = Offset(size.width * 0.4f, size.height * 0.75f)) {
-            drawLine(
-                color = Color.Black,
-                start = Offset(size.width * 0.4f, size.height * 0.75f),
-                end = Offset(size.width * 0.4f, size.height * 0.95f),
-                strokeWidth = 6f,
-                cap = StrokeCap.Round
-            )
-        }
-        rotate(-legSwing, pivot = Offset(size.width * 0.6f, size.height * 0.75f)) {
-            drawLine(
-                color = Color.Black,
-                start = Offset(size.width * 0.6f, size.height * 0.75f),
-                end = Offset(size.width * 0.6f, size.height * 0.95f),
-                strokeWidth = 6f,
-                cap = StrokeCap.Round
-            )
-        }
+    Box(
+        modifier = modifier
+            .size(96.dp)
+            .graphicsLayer { translationY = offsetY * density }
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                val outlineStroke = Stroke(4.5f, join = StrokeJoin.Round)
+                val smileStroke = Stroke(3f, cap = StrokeCap.Round)
+                val leafColor = Color(0xFF34D399)
+                val potColor = AgroFlowBackground
+                val inkColor = AgroFlowDeepGreen
 
-        // Leaves
-        val leafColor = Color(0xFF8BC34A)
-        
-        fun drawLeaf(path: Path) {
-            drawPath(path = path, color = leafColor)
-            drawPath(path = path, color = Color.Black, style = Stroke(strokeWidth, join = StrokeJoin.Round))
-        }
+                val leaves = listOf(
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.45f)
+                        quadraticTo(w * 0.35f, h * 0.2f, w * 0.5f, h * 0.1f)
+                        quadraticTo(w * 0.65f, h * 0.2f, w * 0.5f, h * 0.45f)
+                    },
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.45f)
+                        quadraticTo(w * 0.2f, h * 0.4f, w * 0.2f, h * 0.25f)
+                        quadraticTo(w * 0.4f, h * 0.25f, w * 0.5f, h * 0.45f)
+                    },
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.45f)
+                        quadraticTo(w * 0.8f, h * 0.4f, w * 0.8f, h * 0.25f)
+                        quadraticTo(w * 0.6f, h * 0.25f, w * 0.5f, h * 0.45f)
+                    },
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.45f)
+                        quadraticTo(w * 0.2f, h * 0.2f, w * 0.35f, h * 0.15f)
+                        quadraticTo(w * 0.4f, h * 0.25f, w * 0.5f, h * 0.45f)
+                    },
+                    Path().apply {
+                        moveTo(w * 0.5f, h * 0.45f)
+                        quadraticTo(w * 0.8f, h * 0.2f, w * 0.65f, h * 0.15f)
+                        quadraticTo(w * 0.6f, h * 0.25f, w * 0.5f, h * 0.45f)
+                    }
+                )
 
-        // Center Leaf
-        drawLeaf(Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.45f)
-            quadraticBezierTo(size.width * 0.35f, size.height * 0.2f, size.width * 0.5f, size.height * 0.1f)
-            quadraticBezierTo(size.width * 0.65f, size.height * 0.2f, size.width * 0.5f, size.height * 0.45f)
-        })
+                val potPath = Path().apply {
+                    moveTo(w * 0.3f, h * 0.45f)
+                    lineTo(w * 0.7f, h * 0.45f)
+                    lineTo(w * 0.65f, h * 0.75f)
+                    lineTo(w * 0.35f, h * 0.75f)
+                    close()
+                }
 
-        // Left Leaf
-        drawLeaf(Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.45f)
-            quadraticBezierTo(size.width * 0.2f, size.height * 0.4f, size.width * 0.2f, size.height * 0.25f)
-            quadraticBezierTo(size.width * 0.4f, size.height * 0.25f, size.width * 0.5f, size.height * 0.45f)
-        })
+                val rimPath = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            Rect(Offset(w * 0.25f, h * 0.43f), Size(w * 0.5f, h * 0.06f)),
+                            CornerRadius(8f, 8f)
+                        )
+                    )
+                }
 
-        // Right Leaf
-        drawLeaf(Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.45f)
-            quadraticBezierTo(size.width * 0.8f, size.height * 0.4f, size.width * 0.8f, size.height * 0.25f)
-            quadraticBezierTo(size.width * 0.6f, size.height * 0.25f, size.width * 0.5f, size.height * 0.45f)
-        })
+                val smilePath = Path().apply {
+                    moveTo(w * 0.47f, h * 0.65f)
+                    quadraticTo(w * 0.5f, h * 0.68f, w * 0.53f, h * 0.65f)
+                }
 
-        // Top Left Leaf
-        drawLeaf(Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.45f)
-            quadraticBezierTo(size.width * 0.2f, size.height * 0.2f, size.width * 0.35f, size.height * 0.15f)
-            quadraticBezierTo(size.width * 0.4f, size.height * 0.25f, size.width * 0.5f, size.height * 0.45f)
-        })
+                val leftLegPivot = Offset(w * 0.4f, h * 0.75f)
+                val leftLegEnd = Offset(w * 0.4f, h * 0.95f)
+                val rightLegPivot = Offset(w * 0.6f, h * 0.75f)
+                val rightLegEnd = Offset(w * 0.6f, h * 0.95f)
+                val leftEye = Offset(w * 0.42f, h * 0.6f)
+                val rightEye = Offset(w * 0.58f, h * 0.6f)
 
-        // Top Right Leaf
-        drawLeaf(Path().apply {
-            moveTo(size.width * 0.5f, size.height * 0.45f)
-            quadraticBezierTo(size.width * 0.8f, size.height * 0.2f, size.width * 0.65f, size.height * 0.15f)
-            quadraticBezierTo(size.width * 0.6f, size.height * 0.25f, size.width * 0.5f, size.height * 0.45f)
-        })
+                onDrawBehind {
+                    val swing = legSwing
+                    rotate(swing, pivot = leftLegPivot) {
+                        drawLine(color = inkColor, start = leftLegPivot, end = leftLegEnd, strokeWidth = 5.5f, cap = StrokeCap.Round)
+                    }
+                    rotate(-swing, pivot = rightLegPivot) {
+                        drawLine(color = inkColor, start = rightLegPivot, end = rightLegEnd, strokeWidth = 5.5f, cap = StrokeCap.Round)
+                    }
 
-        // Pot
-        val potPath = Path().apply {
-            moveTo(size.width * 0.3f, size.height * 0.45f)
-            lineTo(size.width * 0.7f, size.height * 0.45f)
-            lineTo(size.width * 0.65f, size.height * 0.75f)
-            lineTo(size.width * 0.35f, size.height * 0.75f)
-            close()
-        }
-        drawPath(path = potPath, color = Color(0xFFF3EFE7))
-        drawPath(path = potPath, color = Color.Black, style = Stroke(strokeWidth, join = StrokeJoin.Round))
+                    for (leaf in leaves) {
+                        drawPath(path = leaf, color = leafColor)
+                        drawPath(path = leaf, color = inkColor, style = outlineStroke)
+                    }
 
-        // Pot Rim
-        val rimRect = androidx.compose.ui.geometry.Rect(
-            Offset(size.width * 0.25f, size.height * 0.43f),
-            Size(size.width * 0.5f, size.height * 0.06f)
-        )
-        val rimPath = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(rimRect, CornerRadius(8f, 8f))) }
-        drawPath(path = rimPath, color = Color(0xFFF3EFE7))
-        drawPath(path = rimPath, color = Color.Black, style = Stroke(strokeWidth, join = StrokeJoin.Round))
+                    drawPath(path = potPath, color = potColor)
+                    drawPath(path = potPath, color = inkColor, style = outlineStroke)
 
-        // Face
-        drawCircle(color = Color.Black, radius = 4f, center = Offset(size.width * 0.42f, size.height * 0.6f))
-        drawCircle(color = Color.Black, radius = 4f, center = Offset(size.width * 0.58f, size.height * 0.6f))
-        drawPath(
-            path = Path().apply {
-                moveTo(size.width * 0.47f, size.height * 0.65f)
-                quadraticBezierTo(size.width * 0.5f, size.height * 0.68f, size.width * 0.53f, size.height * 0.65f)
-            },
-            color = Color.Black,
-            style = Stroke(3f, cap = StrokeCap.Round)
-        )
-    }
+                    drawPath(path = rimPath, color = potColor)
+                    drawPath(path = rimPath, color = inkColor, style = outlineStroke)
+
+                    drawCircle(color = inkColor, radius = 3.8f, center = leftEye)
+                    drawCircle(color = inkColor, radius = 3.8f, center = rightEye)
+                    drawPath(path = smilePath, color = inkColor, style = smileStroke)
+                }
+            }
+    )
 }

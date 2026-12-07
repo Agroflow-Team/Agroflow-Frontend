@@ -1,127 +1,319 @@
 package com.agroflow.feature.empleado.presentation.ui
 
+import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.Notes
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PendingActions
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.agroflow.core.theme.AgroFlowBackground
+import com.agroflow.core.theme.AgroFlowDeepGreen
+import com.agroflow.core.theme.AgroFlowGreen
+import com.agroflow.core.theme.AgroFlowMintSurface
+import com.agroflow.core.theme.AppleBlue
+import com.agroflow.core.theme.AppleDarkGrey
+import com.agroflow.core.theme.AppleGreen
+import com.agroflow.core.theme.AppleOrange
+import com.agroflow.core.theme.AppleTextSecondary
+import com.agroflow.core.ui.LiquidGlassAnimatedEntry
+import com.agroflow.core.ui.LiquidGlassButton
+import com.agroflow.core.ui.LiquidGlassCard
+import com.agroflow.core.ui.LiquidGlassEmptyState
+import com.agroflow.core.ui.LiquidGlassSectionHeader
+import com.agroflow.core.ui.LiquidGlassSegmentedControl
+import com.agroflow.core.ui.LiquidSegmentItem
+import com.agroflow.core.ui.liquidGlassOutlinedFieldColors
 import com.agroflow.feature.empleado.presentation.EmpleadoViewModel
 import com.agroflow.feature.tasks.data.Task
 import com.agroflow.feature.tasks.data.TaskStatus
-import com.agroflow.core.session.SessionManager
+import com.agroflow.feature.tasks.presentation.ui.StatusBadge
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 @Composable
 fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
     val tasks = viewModel.tasks
-    val pendingTasks = tasks.filter { it.estado == TaskStatus.PENDIENTE }
-    val inProgressTasks = tasks.filter { it.estado == TaskStatus.EN_PROGRESO }
-    val completedTasks = tasks.filter { it.estado == TaskStatus.COMPLETADA }
+    val grouped = remember(tasks) {
+        Triple(
+            tasks.filter { it.estado == TaskStatus.PENDIENTE },
+            tasks.filter { it.estado == TaskStatus.EN_PROGRESO },
+            tasks.filter { it.estado == TaskStatus.COMPLETADA }
+        )
+    }
+    val pendingTasks = grouped.first
+    val inProgressTasks = grouped.second
+    val completedTasks = grouped.third
+    val totalTasks = tasks.size
+    val completionRatio = if (totalTasks > 0) completedTasks.size.toFloat() / totalTasks.toFloat() else 0f
+    val animatedCompletion by animateFloatAsState(
+        targetValue = completionRatio,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "worker_tasks_progress"
+    )
 
+    var selectedStatusTab by remember { mutableIntStateOf(0) }
     var targetStatus by remember { mutableStateOf<TaskStatus?>(null) }
     var selectedTask by remember { mutableStateOf<Task?>(null) }
     var showDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        LiquidGlassSectionHeader(
+            title = "Mis Tareas",
+            subtitle = "$totalTasks tareas asignadas"
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        // Compact mobile progress card
+        LiquidGlassCard(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            cornerRadius = 20.dp,
+            elevation = 6.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "Gestión de Tareas",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
+                    text = "Tu avance",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = AppleDarkGrey
                 )
                 Text(
-                    text = "Tablero Kanban",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    text = "${completedTasks.size} de $totalTasks completadas (${(completionRatio * 100).roundToInt()}%)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AgroFlowGreen
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(CircleShape)
+                    .background(AgroFlowGreen.copy(alpha = 0.14f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedCompletion.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(Brush.horizontalGradient(colors = listOf(AgroFlowGreen, AppleGreen)))
                 )
             }
         }
-        
-        Spacer(Modifier.height(16.dp))
 
-        Row(
+        Spacer(Modifier.height(12.dp))
+
+        // Mobile iOS 26 Sliding Liquid Glass Segmented Tab Control
+        val segments = remember(pendingTasks.size, inProgressTasks.size, completedTasks.size) {
+            listOf(
+                LiquidSegmentItem("Pendiente", pendingTasks.size, Icons.Rounded.PendingActions, AppleOrange),
+                LiquidSegmentItem("En Proceso", inProgressTasks.size, Icons.Rounded.Autorenew, AppleBlue),
+                LiquidSegmentItem("Terminado", completedTasks.size, Icons.Rounded.CheckCircle, AppleGreen)
+            )
+        }
+
+        LiquidGlassSegmentedControl(
+            items = segments,
+            selectedIndex = selectedStatusTab,
+            onSelect = { selectedStatusTab = it }
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        AnimatedContent(
+            targetState = selectedStatusTab,
+            transitionSpec = {
+                val forward = targetState > initialState
+                (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { w -> if (forward) w / 4 else -w / 4 } +
+                    fadeIn(tween(240)))
+                    .togetherWith(
+                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { w -> if (forward) -w / 5 else w / 5 } +
+                            fadeOut(tween(160))
+                    )
+            },
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-        ) {
-            // Columna Pendiente
-            TaskColumnWorker(
-                title = "📋 Pendiente",
-                headerColor = Color(0xFFFF9F0A),
-                tasks = pendingTasks,
-                onMoveStatus = { t, s -> 
-                    selectedTask = t
-                    targetStatus = s
-                    showDialog = true
-                }
-            )
+                .weight(1f),
+            label = "worker_tasks_tab_content"
+        ) { tabIndex ->
+            val (currentTasks, accentColor, emptyIcon, emptyTitle, emptySubtitle) = when (tabIndex) {
+                0 -> WorkerTabSpec(
+                    pendingTasks,
+                    AppleOrange,
+                    Icons.Rounded.PendingActions,
+                    "Sin tareas pendientes",
+                    "Excelente trabajo, no tienes tareas por iniciar."
+                )
+                1 -> WorkerTabSpec(
+                    inProgressTasks,
+                    AppleBlue,
+                    Icons.Rounded.Autorenew,
+                    "Sin tareas en proceso",
+                    "Inicia una tarea desde Pendiente para verla aquí."
+                )
+                else -> WorkerTabSpec(
+                    completedTasks,
+                    AppleGreen,
+                    Icons.Rounded.CheckCircle,
+                    "Sin tareas terminadas",
+                    "Tus tareas completadas aparecerán aquí con sus horas y notas."
+                )
+            }
 
-            // Columna En Progreso
-            TaskColumnWorker(
-                title = "🔄 En Proceso",
-                headerColor = Color(0xFF0A84FF),
-                tasks = inProgressTasks,
-                onMoveStatus = { t, s -> 
-                    selectedTask = t
-                    targetStatus = s
-                    showDialog = true
+            if (currentTasks.isEmpty()) {
+                LiquidGlassEmptyState(
+                    icon = emptyIcon,
+                    title = emptyTitle,
+                    subtitle = emptySubtitle
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(
+                        items = currentTasks,
+                        key = { _, task -> task.id ?: task.titulo }
+                    ) { idx, task ->
+                        LiquidGlassAnimatedEntry(
+                            index = idx,
+                            modifier = Modifier.animateItem()
+                        ) {
+                            TaskCardWorker(
+                                task = task,
+                                accentColor = accentColor,
+                                onMoveStatus = { newStatus ->
+                                    selectedTask = task
+                                    targetStatus = newStatus
+                                    showDialog = true
+                                }
+                            )
+                        }
+                    }
                 }
-            )
-
-            // Columna Completada
-            TaskColumnWorker(
-                title = "✅ Terminado",
-                headerColor = Color(0xFF30D158),
-                tasks = completedTasks,
-                onMoveStatus = { t, s -> 
-                    selectedTask = t
-                    targetStatus = s
-                    showDialog = true
-                }
-            )
+            }
         }
     }
 
     if (showDialog && selectedTask != null && targetStatus != null) {
-        var horasText by remember { androidx.compose.runtime.mutableStateOf("") }
-        var novedadesText by remember { androidx.compose.runtime.mutableStateOf("") }
-        val currentDate = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
-        val context = androidx.compose.ui.platform.LocalContext.current
+        var horasText by remember { mutableStateOf("") }
+        var novedadesText by remember { mutableStateOf("") }
+        val currentDate = remember {
+            LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+        }
+        val context = LocalContext.current
+        val fieldColors = liquidGlassOutlinedFieldColors()
 
         AlertDialog(
+            shape = RoundedCornerShape(28.dp),
+            containerColor = Color.White.copy(alpha = 0.96f),
             onDismissRequest = { showDialog = false },
-            title = { Text(if (targetStatus == TaskStatus.COMPLETADA) "Completar Tarea" else "Mover Tarea") },
-            text = { 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Mover '${selectedTask?.titulo}' a ${targetStatus?.name}")
+            title = {
+                Text(
+                    text = if (targetStatus == TaskStatus.COMPLETADA) "Completar Tarea" else "Mover Tarea",
+                    fontWeight = FontWeight.Bold,
+                    color = AgroFlowDeepGreen
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Mover '${selectedTask?.titulo}' a ${targetStatus?.name}",
+                        color = AppleDarkGrey,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                     if (targetStatus == TaskStatus.COMPLETADA) {
                         OutlinedTextField(
                             value = horasText,
                             onValueChange = { horasText = it },
                             label = { Text("Horas Trabajadas") },
-                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                            leadingIcon = { Icon(Icons.Rounded.Schedule, contentDescription = null) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = fieldColors,
+                            singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -129,90 +321,52 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
                         value = novedadesText,
                         onValueChange = { novedadesText = it },
                         label = { Text("Novedades / Comentarios") },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Notes, contentDescription = null) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("Fecha de registro: $currentDate", color = Color.Gray, fontSize = 12.sp)
+                    Text("Fecha de registro: $currentDate", color = AppleTextSecondary, fontSize = 12.sp)
                 }
             },
             confirmButton = {
-                Button(
+                LiquidGlassButton(
+                    text = if (targetStatus == TaskStatus.COMPLETADA) "Completar" else "Mover",
                     onClick = {
                         val hours = horasText.toDoubleOrNull() ?: 0.0
                         val finalNovedades = "[$currentDate] $novedadesText"
-                        
+
                         viewModel.updateTaskProgress(selectedTask!!.id!!, hours, finalNovedades, null, targetStatus!!) {
-                            viewModel.loadTasks() // recargar
-                            android.widget.Toast.makeText(context, "Estado actualizado con éxito ✔", android.widget.Toast.LENGTH_SHORT).show()
+                            viewModel.loadTasks()
+                            Toast.makeText(context, "Estado actualizado con éxito", Toast.LENGTH_SHORT).show()
                         }
                         showDialog = false
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2C7A4B))
-                ) {
-                    Text(if (targetStatus == TaskStatus.COMPLETADA) "Completar" else "Mover")
-                }
+                    containerColor = AgroFlowGreen,
+                    height = 44.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showDialog = false }) {
-                    Text("Cancelar")
+                    Text("Cancelar", color = AppleTextSecondary, fontWeight = FontWeight.Medium)
                 }
             }
         )
     }
 }
 
-@Composable
-fun TaskColumnWorker(
-    title: String,
-    headerColor: Color,
-    tasks: List<Task>,
-    onMoveStatus: (Task, TaskStatus) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .width(280.dp)
-            .padding(end = 16.dp)
-            .background(Color(0xFFE8F5E9), RoundedCornerShape(16.dp)) // Premium Green background
-    ) {
-        Surface(
-            color = headerColor.copy(alpha = 0.2f),
-            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = headerColor
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = headerColor,
-                    modifier = Modifier.size(24.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(tasks.size.toString(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(tasks) { task ->
-                TaskCardWorker(task = task, onMoveStatus = { newStatus -> onMoveStatus(task, newStatus) })
-            }
-        }
-    }
-}
+private data class WorkerTabSpec(
+    val tasks: List<Task>,
+    val accentColor: Color,
+    val emptyIcon: ImageVector,
+    val emptyTitle: String,
+    val emptySubtitle: String
+)
 
 @Composable
 fun TaskCardWorker(
     task: Task,
+    accentColor: Color = AgroFlowGreen,
     onMoveStatus: (TaskStatus) -> Unit
 ) {
     val currentStatus = task.estado
@@ -227,78 +381,256 @@ fun TaskCardWorker(
         else -> null
     }
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    var rawOffsetX by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    val dragThreshold = 110f
+
+    val animatedOffsetX by animateFloatAsState(
+        targetValue = rawOffsetX,
+        animationSpec = if (isDragging) {
+            spring(stiffness = Spring.StiffnessHigh)
+        } else {
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+        },
+        label = "worker_task_swipe"
+    )
+
+    val containerTint = when {
+        rawOffsetX > dragThreshold && targetStatusRight != null -> AgroFlowMintSurface
+        rawOffsetX < -dragThreshold && targetStatusLeft != null -> Color(0xFFFFF3E0)
+        else -> Color.Transparent
+    }
+
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset { IntOffset(animatedOffsetX.roundToInt(), 0) }
+            .pointerInput(currentStatus) {
+                detectHorizontalDragGestures(
+                    onDragStart = { isDragging = true },
+                    onDragEnd = {
+                        isDragging = false
+                        if (rawOffsetX > dragThreshold && targetStatusRight != null) {
+                            onMoveStatus(targetStatusRight)
+                        } else if (rawOffsetX < -dragThreshold && targetStatusLeft != null) {
+                            onMoveStatus(targetStatusLeft)
+                        }
+                        rawOffsetX = 0f
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        rawOffsetX = 0f
+                    }
+                ) { change, dragAmount ->
+                    change.consume()
+                    val minX = if (targetStatusLeft != null) -160f else -24f
+                    val maxX = if (targetStatusRight != null) 160f else 24f
+                    rawOffsetX = (rawOffsetX + dragAmount).coerceIn(minX, maxX)
+                }
+            },
+        cornerRadius = 24.dp,
+        containerTint = containerTint,
+        borderColor = accentColor.copy(alpha = 0.28f),
+        elevation = if (isDragging) 14.dp else 8.dp,
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = task.titulo,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = Color(0xFF1C1C1E)
-            )
-            if (!task.descripcion.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
+        if (isDragging) {
+            val (hintIcon, hintText) = when {
+                rawOffsetX > 20f && targetStatusRight != null ->
+                    Icons.AutoMirrored.Rounded.ArrowForward to "Soltar para continuar"
+                rawOffsetX < -20f && targetStatusLeft != null ->
+                    Icons.AutoMirrored.Rounded.ArrowBack to "Soltar para regresar"
+                else ->
+                    Icons.Rounded.SwapHoriz to "Desliza para cambiar estado"
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = 0.12f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(hintIcon, contentDescription = null, tint = accentColor, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(hintText, style = MaterialTheme.typography.labelSmall, color = accentColor, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(22.dp)
+                        .clip(CircleShape)
+                        .background(accentColor)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = task.descripcion,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF1C1C1E).copy(alpha = 0.8f),
+                    text = task.titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = AppleDarkGrey,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Spacer(modifier = Modifier.width(8.dp))
+            StatusBadge(status = currentStatus)
+        }
 
-            // Mostrar el tiempo y observaciones si está completada o si tiene novedades
-            if (currentStatus == TaskStatus.COMPLETADA || !task.novedades.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                if (task.horasEfectivas > 0) {
-                    val hours = task.horasEfectivas.toInt()
-                    val minutes = ((task.horasEfectivas - hours) * 60).toInt()
-                    Text(
-                        text = "Demoró: ${hours}h ${minutes}m",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF2C7A4B),
-                        fontWeight = FontWeight.Bold
-                    )
+        if (!task.descripcion.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = task.descripcion,
+                style = MaterialTheme.typography.bodyMedium,
+                color = AppleDarkGrey.copy(alpha = 0.78f),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (currentStatus == TaskStatus.COMPLETADA || !task.novedades.isNullOrBlank()) {
+            if (task.horasEfectivas > 0) {
+                Spacer(Modifier.height(10.dp))
+                val hours = task.horasEfectivas.toInt()
+                val minutes = ((task.horasEfectivas - hours) * 60).toInt()
+                Surface(
+                    shape = CircleShape,
+                    color = AgroFlowGreen.copy(alpha = 0.10f),
+                    border = BorderStroke(1.dp, AgroFlowGreen.copy(alpha = 0.22f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = AgroFlowGreen,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Demoró: ${hours}h ${minutes}m",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AgroFlowDeepGreen,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-                if (!task.novedades.isNullOrBlank()) {
-                    Spacer(Modifier.height(4.dp))
+            }
+            if (!task.novedades.isNullOrBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(AgroFlowBackground.copy(alpha = 0.72f))
+                        .border(1.dp, AgroFlowGreen.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Notes,
+                        contentDescription = null,
+                        tint = AgroFlowGreen,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(15.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Observación: ${task.novedades}",
+                        text = task.novedades,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.DarkGray,
-                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
+                        color = AppleDarkGrey.copy(alpha = 0.85f),
+                        fontStyle = FontStyle.Italic
                     )
                 }
             }
+        }
 
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = Color.LightGray.copy(alpha = 0.3f))
-            Spacer(Modifier.height(8.dp))
+        if (targetStatusLeft != null || targetStatusRight != null) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = AgroFlowGreen.copy(alpha = 0.12f))
+            Spacer(Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (targetStatusLeft != null) {
-                    AssistChip(
-                        onClick = { onMoveStatus(targetStatusLeft) },
-                        label = { Text("← ${if (targetStatusLeft == TaskStatus.PENDIENTE) "Pendiente" else "En Proceso"}", fontSize = 11.sp, color = Color(0xFF1B5E20)) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFF1F8E9))
-                    )
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.76f),
+                        border = BorderStroke(1.dp, AgroFlowGreen.copy(alpha = 0.24f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .clickable { onMoveStatus(targetStatusLeft) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = null,
+                                tint = AgroFlowDeepGreen,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = if (targetStatusLeft == TaskStatus.PENDIENTE) "Pendiente" else "En Proceso",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = AgroFlowDeepGreen,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
 
                 if (targetStatusRight != null) {
-                    AssistChip(
-                        onClick = { onMoveStatus(targetStatusRight) },
-                        label = { Text("${if (targetStatusRight == TaskStatus.EN_PROGRESO) "Iniciar →" else "Completar ✓"}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1B5E20)) },
-                        colors = AssistChipDefaults.assistChipColors(containerColor = Color(0xFFE8F5E9))
-                    )
+                    val isStarting = targetStatusRight == TaskStatus.EN_PROGRESO
+                    val btnColor = if (isStarting) AppleBlue else AgroFlowGreen
+                    Surface(
+                        shape = CircleShape,
+                        color = btnColor,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(CircleShape)
+                            .clickable { onMoveStatus(targetStatusRight) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isStarting) "Iniciar" else "Completar",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = if (isStarting) Icons.Rounded.PlayArrow else Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

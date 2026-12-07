@@ -51,14 +51,14 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
 
         // Estilo expandible enriquecido
         val bigTextStyle = NotificationCompat.BigTextStyle()
-            .setBigContentTitle("🌾 $title")
+            .setBigContentTitle(title)
             .setSummaryText("AgroFlow • Actividades")
             .bigText(message)
 
         val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(com.agroflow.R.drawable.ic_notification)
             .setColor(brandColor)
-            .setContentTitle("🌾 $title")
+            .setContentTitle(title)
             .setContentText(message)
             .setStyle(bigTextStyle)
             .setAutoCancel(true)

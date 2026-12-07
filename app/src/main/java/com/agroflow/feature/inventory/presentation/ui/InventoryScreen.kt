@@ -1,9 +1,18 @@
 package com.agroflow.feature.inventory.presentation.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -11,13 +20,30 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Agriculture
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Eco
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -25,14 +51,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.agroflow.core.session.SessionManager
+import com.agroflow.core.theme.AgroFlowDeepGreen
+import com.agroflow.core.theme.AgroFlowForestGreen
+import com.agroflow.core.theme.AgroFlowLeafGreen
+import com.agroflow.core.theme.AgroFlowMintBorder
+import com.agroflow.core.theme.AgroFlowMintSoft
+import com.agroflow.core.theme.AppleRed
+import com.agroflow.core.theme.AppleTextSecondary
+import com.agroflow.core.ui.BackdropStyle
+import com.agroflow.core.ui.LiquidGlassBackdrop
+import com.agroflow.core.ui.LiquidGlassButton
+import com.agroflow.core.ui.LiquidGlassCard
+import com.agroflow.core.ui.LiquidGlassEmptyState
+import com.agroflow.core.ui.LiquidGlassFab
+import com.agroflow.core.ui.LiquidGlassIconBadge
+import com.agroflow.core.ui.LiquidGlassSectionHeader
+import com.agroflow.core.ui.liquidGlassOutlinedFieldColors
 import com.agroflow.feature.inventory.data.CreateInventoryItemRequest
+import com.agroflow.feature.inventory.data.InventoryItem
 import com.agroflow.feature.inventory.data.TipoItemEnum
+import com.agroflow.feature.inventory.data.UpdateInventoryItemRequest
 import com.agroflow.feature.inventory.presentation.InventoryUiState
 import com.agroflow.feature.inventory.presentation.InventoryViewModel
 import com.agroflow.feature.personnel.presentation.PersonnelViewModel
 
 @Composable
-fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: InventoryViewModel = viewModel()) {
+fun InventoryScreen(
+    personnelViewModel: PersonnelViewModel,
+    inventoryViewModel: InventoryViewModel = viewModel()
+) {
     val finca = personnelViewModel.selectedFinca
     val isTrabajador = SessionManager.roleId?.equals(SessionManager.ROLE_TRABAJADOR, ignoreCase = true) == true
 
@@ -43,141 +90,184 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
     }
 
     var showCreateDialog by remember { mutableStateOf(false) }
-    var itemToEdit by remember { mutableStateOf<com.agroflow.feature.inventory.data.InventoryItem?>(null) }
-    var itemToDelete by remember { mutableStateOf<com.agroflow.feature.inventory.data.InventoryItem?>(null) }
+    var itemToEdit by remember { mutableStateOf<InventoryItem?>(null) }
+    var itemToDelete by remember { mutableStateOf<InventoryItem?>(null) }
 
-    Scaffold(
-        floatingActionButton = {
-            if (finca != null && !isTrabajador) {
-                FloatingActionButton(
-                    onClick = { showCreateDialog = true },
-                    containerColor = Color(0xFF388E3C),
-                    contentColor = Color.White
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Añadir")
+    LiquidGlassBackdrop(style = BackdropStyle.SOFT_MINT) {
+        Scaffold(
+            floatingActionButton = {
+                if (finca != null && !isTrabajador) {
+                    LiquidGlassFab(
+                        icon = Icons.Rounded.Add,
+                        contentDescription = "Añadir",
+                        onClick = { showCreateDialog = true },
+                        containerColor = AgroFlowLeafGreen
+                    )
                 }
-            }
-        },
-        containerColor = Color(0xFFE8F5E9)
-    ) { paddingValues ->
-        Column(modifier = Modifier.fillMaxSize().padding(paddingValues).padding(16.dp)) {
-            if (finca == null) {
-                Text(
-                    "Por favor, selecciona una finca en la pestaña Fincas/Personal.", 
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF388E3C)
-                )
-                return@Column
-            }
-
-            Text(
-                "Inventario de ${finca.nombre}", 
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold), 
-                color = Color(0xFF388E3C)
-            )
-            
-            Spacer(Modifier.height(16.dp))
-
-            if (inventoryViewModel.uiState is InventoryUiState.Loading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.CenterHorizontally), 
-                    color = Color(0xFF388E3C)
-                )
-            }
-
-            if (inventoryViewModel.uiState is InventoryUiState.Error) {
-                Text(
-                    text = (inventoryViewModel.uiState as InventoryUiState.Error).message, 
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-                Button(
-                    onClick = { inventoryViewModel.loadInventory(finca.id) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
-                ) {
-                    Text("Reintentar")
-                }
-            }
-
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
+            },
+            containerColor = Color.Transparent
+        ) { paddingValues ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp)
             ) {
-                items(inventoryViewModel.items) { item ->
-                    Card(
+                if (finca == null) {
+                    LiquidGlassEmptyState(
+                        icon = Icons.Rounded.Agriculture,
+                        title = "Selecciona una finca",
+                        subtitle = "Por favor, selecciona una finca en la pestaña Fincas/Personal para ver su inventario."
+                    )
+                    return@Column
+                }
+
+                LiquidGlassSectionHeader(
+                    title = "Inventario de ${finca.nombre}",
+                    subtitle = "${inventoryViewModel.items.size} ítems registrados"
+                )
+
+                Spacer(Modifier.height(16.dp))
+
+                if (inventoryViewModel.uiState is InventoryUiState.Loading) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { if (!isTrabajador) itemToEdit = item },
-                        shape = RoundedCornerShape(16.dp),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        border = BorderStroke(1.dp, Color(0xFF81C784))
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Surface(
-                                modifier = Modifier.size(50.dp),
-                                shape = CircleShape,
-                                color = Color(0xFFE8F5E9)
+                        CircularProgressIndicator(color = AgroFlowLeafGreen)
+                    }
+                }
+
+                if (inventoryViewModel.uiState is InventoryUiState.Error) {
+                    LiquidGlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp),
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        Text(
+                            text = (inventoryViewModel.uiState as InventoryUiState.Error).message,
+                            color = AppleRed,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        LiquidGlassButton(
+                            text = "Reintentar",
+                            onClick = { inventoryViewModel.loadInventory(finca.id) },
+                            containerColor = AgroFlowLeafGreen,
+                            height = 42.dp
+                        )
+                    }
+                }
+
+                if (inventoryViewModel.items.isEmpty() && inventoryViewModel.uiState !is InventoryUiState.Loading) {
+                    LiquidGlassEmptyState(
+                        icon = Icons.Rounded.Inventory2,
+                        title = "Inventario vacío",
+                        subtitle = "Agrega insumos o productos con el botón + para llevar control de tu finca."
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding = PaddingValues(bottom = 84.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(inventoryViewModel.items, key = { it.id ?: it.nombreItem }) { item ->
+                            LiquidGlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = 22.dp,
+                                borderColor = AgroFlowMintBorder.copy(alpha = 0.45f),
+                                onClick = if (!isTrabajador) { { itemToEdit = item } } else null,
+                                contentPadding = PaddingValues(16.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text("🌾", style = MaterialTheme.typography.titleLarge)
-                                }
-                            }
-                            
-                            Spacer(Modifier.height(8.dp))
-                            
-                            Text(
-                                text = item.nombreItem, 
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF2E7D32),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = item.tipo.name.lowercase().replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF4CAF50)
-                            )
-                            
-                            Spacer(Modifier.height(8.dp))
-                            
-                            Text(
-                                text = "${item.cantidad} ${item.unidadMedida}", 
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = Color(0xFF388E3C)
-                            )
-
-                            Spacer(Modifier.height(12.dp))
-
-                            if (isTrabajador) {
-                                Button(
-                                    onClick = { /* Acción de Usar */ },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text("Usar", color = Color.White)
-                                }
-                            } else {
-                                Row(
+                                Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    IconButton(
-                                        onClick = { itemToEdit = item },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Editar", tint = Color(0xFF388E3C))
-                                    }
-                                    IconButton(
-                                        onClick = { itemToDelete = item },
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Eliminar", tint = Color(0xFFFF453A))
+                                    LiquidGlassIconBadge(
+                                        icon = Icons.Rounded.Eco,
+                                        contentDescription = null,
+                                        tint = AgroFlowLeafGreen,
+                                        size = 52.dp,
+                                        iconSize = 26.dp,
+                                        shape = CircleShape
+                                    )
+
+                                    Spacer(Modifier.height(10.dp))
+
+                                    Text(
+                                        text = item.nombreItem,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AgroFlowForestGreen,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = item.tipo.name.lowercase().replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = AppleTextSecondary
+                                    )
+
+                                    Spacer(Modifier.height(8.dp))
+
+                                    Text(
+                                        text = "${item.cantidad} ${item.unidadMedida}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AgroFlowDeepGreen
+                                    )
+
+                                    Spacer(Modifier.height(12.dp))
+
+                                    if (isTrabajador) {
+                                        LiquidGlassButton(
+                                            text = "Usar",
+                                            onClick = { /* Acción de Usar */ },
+                                            containerColor = AgroFlowLeafGreen,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            height = 40.dp
+                                        )
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceEvenly
+                                        ) {
+                                            IconButton(
+                                                onClick = { itemToEdit = item },
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(AgroFlowMintSoft)
+                                                    .border(1.dp, AgroFlowLeafGreen.copy(alpha = 0.22f), CircleShape)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Edit,
+                                                    contentDescription = "Editar",
+                                                    tint = AgroFlowLeafGreen,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { itemToDelete = item },
+                                                modifier = Modifier
+                                                    .size(38.dp)
+                                                    .clip(CircleShape)
+                                                    .background(AppleRed.copy(alpha = 0.10f))
+                                                    .border(1.dp, AppleRed.copy(alpha = 0.24f), CircleShape)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Delete,
+                                                    contentDescription = "Eliminar",
+                                                    tint = AppleRed,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -187,36 +277,37 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
             }
         }
     }
-    
-    val outlinedTextFieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Color(0xFF388E3C),
-        unfocusedBorderColor = Color(0xFF81C784),
-        focusedLabelColor = Color(0xFF388E3C),
-        cursorColor = Color(0xFF388E3C)
-    )
+
+    val outlinedTextFieldColors = liquidGlassOutlinedFieldColors()
 
     if (showCreateDialog && finca != null) {
         var nombre by remember { mutableStateOf("") }
         var cantidad by remember { mutableStateOf("0") }
         var unidad by remember { mutableStateOf("Unidad") }
-        
+
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = Color.White.copy(alpha = 0.96f),
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("Añadir Ítem", color = Color(0xFF388E3C), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
+            title = {
+                Text(
+                    text = "Añadir Ítem",
+                    color = AgroFlowDeepGreen,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        value = nombre, 
-                        onValueChange = { nombre = it }, 
+                        value = nombre,
+                        onValueChange = { nombre = it },
                         label = { Text("Nombre del ítem") },
                         singleLine = true,
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = cantidad,
                         onValueChange = { cantidad = it },
@@ -224,26 +315,27 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = unidad, 
-                        onValueChange = { unidad = it }, 
+                        value = unidad,
+                        onValueChange = { unidad = it },
                         label = { Text("Unidad de medida (ej. kg, litros)") },
                         singleLine = true,
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                Button(
+                LiquidGlassButton(
+                    text = "Guardar",
                     onClick = {
-                        val trabajadorId = personnelViewModel.trabajadores.firstOrNull()?.id ?: "00000000-0000-0000-0000-000000000000"
-                        
+                        val trabajadorId = personnelViewModel.trabajadores.firstOrNull()?.id
+                            ?: "00000000-0000-0000-0000-000000000000"
+
                         val request = CreateInventoryItemRequest(
                             fincaId = finca.id,
                             registradoPorTrabajadorId = trabajadorId,
@@ -257,15 +349,13 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
                             showCreateDialog = false
                         }
                     },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
-                ) {
-                    Text("Guardar", color = Color.White)
-                }
+                    containerColor = AgroFlowLeafGreen,
+                    height = 44.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
-                    Text("Cancelar", color = Color(0xFF388E3C))
+                    Text("Cancelar", color = AppleTextSecondary)
                 }
             }
         )
@@ -275,24 +365,30 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
         var nombre by remember { mutableStateOf(itemToEdit!!.nombreItem) }
         var cantidad by remember { mutableStateOf(itemToEdit!!.cantidad.toString()) }
         var unidad by remember { mutableStateOf(itemToEdit!!.unidadMedida) }
-        
+
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = Color.White.copy(alpha = 0.96f),
             onDismissRequest = { itemToEdit = null },
-            title = { Text("Editar Ítem", color = Color(0xFF388E3C), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
+            title = {
+                Text(
+                    text = "Editar Ítem",
+                    color = AgroFlowDeepGreen,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
-                        value = nombre, 
-                        onValueChange = { nombre = it }, 
+                        value = nombre,
+                        onValueChange = { nombre = it },
                         label = { Text("Nombre del ítem") },
                         singleLine = true,
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = cantidad,
                         onValueChange = { cantidad = it },
@@ -300,25 +396,25 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
-                        value = unidad, 
-                        onValueChange = { unidad = it }, 
+                        value = unidad,
+                        onValueChange = { unidad = it },
                         label = { Text("Unidad de medida") },
                         singleLine = true,
                         colors = outlinedTextFieldColors,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                Button(
+                LiquidGlassButton(
+                    text = "Actualizar",
                     onClick = {
-                        val request = com.agroflow.feature.inventory.data.UpdateInventoryItemRequest(
+                        val request = UpdateInventoryItemRequest(
                             nombreItem = nombre,
                             cantidad = cantidad.toDoubleOrNull() ?: 0.0,
                             unidadMedida = unidad
@@ -329,15 +425,13 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
                             }
                         }
                     },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF388E3C))
-                ) {
-                    Text("Actualizar", color = Color.White)
-                }
+                    containerColor = AgroFlowLeafGreen,
+                    height = 44.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = { itemToEdit = null }) {
-                    Text("Cancelar", color = Color(0xFF388E3C))
+                    Text("Cancelar", color = AppleTextSecondary)
                 }
             }
         )
@@ -345,13 +439,26 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
 
     if (itemToDelete != null && finca != null) {
         AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = Color.White.copy(alpha = 0.96f),
             onDismissRequest = { itemToDelete = null },
-            title = { Text("Eliminar Ítem", color = Color(0xFF388E3C), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
-            text = { Text("¿Estás seguro de eliminar '${itemToDelete!!.nombreItem}' del inventario?", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+            title = {
+                Text(
+                    text = "Eliminar Ítem",
+                    color = AgroFlowDeepGreen,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "¿Estás seguro de eliminar '${itemToDelete!!.nombreItem}' del inventario?",
+                    color = AppleTextSecondary
+                )
+            },
             confirmButton = {
-                Button(
+                LiquidGlassButton(
+                    text = "Eliminar",
                     onClick = {
                         itemToDelete?.id?.let { itemId ->
                             inventoryViewModel.deleteItem(finca.id, itemId) {
@@ -359,15 +466,13 @@ fun InventoryScreen(personnelViewModel: PersonnelViewModel, inventoryViewModel: 
                             }
                         }
                     },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF453A))
-                ) {
-                    Text("Eliminar", color = Color.White)
-                }
+                    containerColor = AppleRed,
+                    height = 44.dp
+                )
             },
             dismissButton = {
                 TextButton(onClick = { itemToDelete = null }) {
-                    Text("Cancelar", color = Color(0xFF388E3C))
+                    Text("Cancelar", color = AppleTextSecondary)
                 }
             }
         )
