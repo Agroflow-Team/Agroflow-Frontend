@@ -542,6 +542,7 @@ fun DashboardScreen(onLogout: () -> Unit) {
                 ) { tab ->
                     when (tab) {
                         0 -> DashboardHomeScreen(
+                            personnelViewModel = personnelViewModel,
                             onNavigateToTab = { tabIndex ->
                                 selectedTab = tabIndex
                             }

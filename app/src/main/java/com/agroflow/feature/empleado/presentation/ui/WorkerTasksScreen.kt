@@ -1,17 +1,11 @@
 package com.agroflow.feature.empleado.presentation.ui
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,8 +39,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.PendingActions
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -67,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
@@ -85,10 +81,11 @@ import com.agroflow.core.theme.AppleBlue
 import com.agroflow.core.theme.AppleDarkGrey
 import com.agroflow.core.theme.AppleGreen
 import com.agroflow.core.theme.AppleOrange
+import com.agroflow.core.theme.AppleRed
 import com.agroflow.core.theme.AppleTextSecondary
-import com.agroflow.core.ui.LiquidGlassAnimatedEntry
 import com.agroflow.core.ui.LiquidGlassButton
 import com.agroflow.core.ui.LiquidGlassCard
+import com.agroflow.core.ui.LiquidGlassCircleIconButton
 import com.agroflow.core.ui.LiquidGlassEmptyState
 import com.agroflow.core.ui.LiquidGlassSectionHeader
 import com.agroflow.core.ui.LiquidGlassSegmentedControl
@@ -105,16 +102,21 @@ import kotlin.math.roundToInt
 @Composable
 fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
     val tasks = viewModel.tasks
-    val grouped = remember(tasks) {
-        Triple(
-            tasks.filter { it.estado == TaskStatus.PENDIENTE },
-            tasks.filter { it.estado == TaskStatus.EN_PROGRESO },
-            tasks.filter { it.estado == TaskStatus.COMPLETADA }
-        )
+    val pendingTasks = tasks.filter { safeWorkerStatus(it) == TaskStatus.PENDIENTE }
+    val inProgressTasks = tasks.filter { safeWorkerStatus(it) == TaskStatus.EN_PROGRESO }
+    val completedTasks = tasks.filter { safeWorkerStatus(it) == TaskStatus.COMPLETADA }
+
+    val orderedAllTasks = remember(tasks) {
+        tasks.sortedBy { task ->
+            when (safeWorkerStatus(task)) {
+                TaskStatus.PENDIENTE -> 0
+                TaskStatus.EN_PROGRESO -> 1
+                TaskStatus.COMPLETADA -> 2
+                TaskStatus.CANCELADA -> 3
+            }
+        }
     }
-    val pendingTasks = grouped.first
-    val inProgressTasks = grouped.second
-    val completedTasks = grouped.third
+
     val totalTasks = tasks.size
     val completionRatio = if (totalTasks > 0) completedTasks.size.toFloat() / totalTasks.toFloat() else 0f
     val animatedCompletion by animateFloatAsState(
@@ -123,10 +125,18 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
         label = "worker_tasks_progress"
     )
 
+    // 0: Todas (muestra todo de inmediato), 1: Pend., 2: Proceso, 3: Hechas
     var selectedStatusTab by remember { mutableIntStateOf(0) }
     var targetStatus by remember { mutableStateOf<TaskStatus?>(null) }
     var selectedTask by remember { mutableStateOf<Task?>(null) }
     var showDialog by remember { mutableStateOf(false) }
+
+    val displayedTasks = when (selectedStatusTab) {
+        0 -> orderedAllTasks
+        1 -> pendingTasks
+        2 -> inProgressTasks
+        else -> completedTasks
+    }
 
     Column(
         modifier = Modifier
@@ -135,7 +145,16 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
     ) {
         LiquidGlassSectionHeader(
             title = "Mis Tareas",
-            subtitle = "$totalTasks tareas asignadas"
+            subtitle = "$totalTasks tareas asignadas",
+            trailing = {
+                LiquidGlassCircleIconButton(
+                    icon = Icons.Rounded.Refresh,
+                    contentDescription = "Recargar tareas",
+                    tint = AgroFlowGreen,
+                    size = 42.dp,
+                    onClick = { viewModel.loadTasks() }
+                )
+            }
         )
 
         Spacer(Modifier.height(12.dp))
@@ -185,13 +204,12 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
         Spacer(Modifier.height(12.dp))
 
         // Mobile iOS 26 Sliding Liquid Glass Segmented Tab Control
-        val segments = remember(pendingTasks.size, inProgressTasks.size, completedTasks.size) {
-            listOf(
-                LiquidSegmentItem("Pendiente", pendingTasks.size, Icons.Rounded.PendingActions, AppleOrange),
-                LiquidSegmentItem("En Proceso", inProgressTasks.size, Icons.Rounded.Autorenew, AppleBlue),
-                LiquidSegmentItem("Terminado", completedTasks.size, Icons.Rounded.CheckCircle, AppleGreen)
-            )
-        }
+        val segments = listOf(
+            LiquidSegmentItem("Todas", totalTasks, Icons.Rounded.ViewAgenda, AgroFlowGreen),
+            LiquidSegmentItem("Pend.", pendingTasks.size, Icons.Rounded.PendingActions, AppleOrange),
+            LiquidSegmentItem("Proceso", inProgressTasks.size, Icons.Rounded.Autorenew, AppleBlue),
+            LiquidSegmentItem("Hechas", completedTasks.size, Icons.Rounded.CheckCircle, AppleGreen)
+        )
 
         LiquidGlassSegmentedControl(
             items = segments,
@@ -201,77 +219,68 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
 
         Spacer(Modifier.height(12.dp))
 
-        AnimatedContent(
-            targetState = selectedStatusTab,
-            transitionSpec = {
-                val forward = targetState > initialState
-                (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { w -> if (forward) w / 4 else -w / 4 } +
-                    fadeIn(tween(240)))
-                    .togetherWith(
-                        slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { w -> if (forward) -w / 5 else w / 5 } +
-                            fadeOut(tween(160))
-                    )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            label = "worker_tasks_tab_content"
-        ) { tabIndex ->
-            val (currentTasks, accentColor, emptyIcon, emptyTitle, emptySubtitle) = when (tabIndex) {
-                0 -> WorkerTabSpec(
-                    pendingTasks,
-                    AppleOrange,
+        // Reactive Full-width Mobile Task List (always live, never frozen by AnimatedContent)
+        if (displayedTasks.isEmpty()) {
+            val (emptyIcon, emptyTitle, emptySubtitle) = when (selectedStatusTab) {
+                0 -> Triple(
+                    Icons.Rounded.TaskAlt,
+                    "Sin tareas asignadas",
+                    "Cuando te asignen labores en la finca aparecerán aquí."
+                )
+                1 -> Triple(
                     Icons.Rounded.PendingActions,
                     "Sin tareas pendientes",
                     "Excelente trabajo, no tienes tareas por iniciar."
                 )
-                1 -> WorkerTabSpec(
-                    inProgressTasks,
-                    AppleBlue,
+                2 -> Triple(
                     Icons.Rounded.Autorenew,
                     "Sin tareas en proceso",
                     "Inicia una tarea desde Pendiente para verla aquí."
                 )
-                else -> WorkerTabSpec(
-                    completedTasks,
-                    AppleGreen,
+                else -> Triple(
                     Icons.Rounded.CheckCircle,
                     "Sin tareas terminadas",
                     "Tus tareas completadas aparecerán aquí con sus horas y notas."
                 )
             }
 
-            if (currentTasks.isEmpty()) {
-                LiquidGlassEmptyState(
-                    icon = emptyIcon,
-                    title = emptyTitle,
-                    subtitle = emptySubtitle
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    itemsIndexed(
-                        items = currentTasks,
-                        key = { _, task -> task.id ?: task.titulo }
-                    ) { idx, task ->
-                        LiquidGlassAnimatedEntry(
-                            index = idx,
-                            modifier = Modifier.animateItem()
-                        ) {
-                            TaskCardWorker(
-                                task = task,
-                                accentColor = accentColor,
-                                onMoveStatus = { newStatus ->
-                                    selectedTask = task
-                                    targetStatus = newStatus
-                                    showDialog = true
-                                }
-                            )
-                        }
+            LiquidGlassEmptyState(
+                icon = emptyIcon,
+                title = emptyTitle,
+                subtitle = emptySubtitle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                itemsIndexed(
+                    items = displayedTasks,
+                    key = { idx, task -> task.id?.takeIf { it.isNotBlank() } ?: "wtask_${task.titulo}_$idx" }
+                ) { _, task ->
+                    val status = safeWorkerStatus(task)
+                    val accentColor = when (status) {
+                        TaskStatus.PENDIENTE -> AppleOrange
+                        TaskStatus.EN_PROGRESO -> AppleBlue
+                        TaskStatus.COMPLETADA -> AppleGreen
+                        TaskStatus.CANCELADA -> AppleRed
                     }
+                    TaskCardWorker(
+                        task = task,
+                        accentColor = accentColor,
+                        onMoveStatus = { newStatus ->
+                            selectedTask = task
+                            targetStatus = newStatus
+                            showDialog = true
+                        },
+                        modifier = Modifier.animateItem()
+                    )
                 }
             }
         }
@@ -335,10 +344,12 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
                     onClick = {
                         val hours = horasText.toDoubleOrNull() ?: 0.0
                         val finalNovedades = "[$currentDate] $novedadesText"
-
-                        viewModel.updateTaskProgress(selectedTask!!.id!!, hours, finalNovedades, null, targetStatus!!) {
-                            viewModel.loadTasks()
-                            Toast.makeText(context, "Estado actualizado con éxito", Toast.LENGTH_SHORT).show()
+                        val taskId = selectedTask?.id
+                        if (!taskId.isNullOrBlank()) {
+                            viewModel.updateTaskProgress(taskId, hours, finalNovedades, null, targetStatus!!) {
+                                viewModel.loadTasks()
+                                Toast.makeText(context, "Estado actualizado con éxito", Toast.LENGTH_SHORT).show()
+                            }
                         }
                         showDialog = false
                     },
@@ -355,21 +366,19 @@ fun WorkerTasksScreen(viewModel: EmpleadoViewModel) {
     }
 }
 
-private data class WorkerTabSpec(
-    val tasks: List<Task>,
-    val accentColor: Color,
-    val emptyIcon: ImageVector,
-    val emptyTitle: String,
-    val emptySubtitle: String
-)
+private fun safeWorkerStatus(task: Task): TaskStatus {
+    @Suppress("USELESS_ELVIS")
+    return task.estado ?: TaskStatus.PENDIENTE
+}
 
 @Composable
 fun TaskCardWorker(
     task: Task,
     accentColor: Color = AgroFlowGreen,
-    onMoveStatus: (TaskStatus) -> Unit
+    onMoveStatus: (TaskStatus) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val currentStatus = task.estado
+    val currentStatus = safeWorkerStatus(task)
     val targetStatusLeft = when (currentStatus) {
         TaskStatus.EN_PROGRESO -> TaskStatus.PENDIENTE
         TaskStatus.COMPLETADA -> TaskStatus.EN_PROGRESO
@@ -402,7 +411,7 @@ fun TaskCardWorker(
     }
 
     LiquidGlassCard(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .offset { IntOffset(animatedOffsetX.roundToInt(), 0) }
             .pointerInput(currentStatus) {
@@ -569,7 +578,7 @@ fun TaskCardWorker(
                 if (targetStatusLeft != null) {
                     Surface(
                         shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.76f),
+                        color = Color.White.copy(alpha = 0.78f),
                         border = BorderStroke(1.dp, AgroFlowGreen.copy(alpha = 0.24f)),
                         modifier = Modifier
                             .weight(1f)

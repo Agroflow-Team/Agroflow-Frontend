@@ -359,7 +359,7 @@ fun HeaderRow(userName: String) {
                 )
             }
         }
-    } 
+    }
 }
 
 @Composable

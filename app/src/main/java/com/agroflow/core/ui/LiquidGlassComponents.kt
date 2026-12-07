@@ -256,23 +256,23 @@ fun LiquidGlassAnimatedEntry(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val alpha = remember { Animatable(0f) }
-    val translationY = remember { Animatable(26f) }
-    val scale = remember { Animatable(0.97f) }
+    val alpha = remember { Animatable(0.01f) }
+    val translationY = remember { Animatable(18f) }
+    val scale = remember { Animatable(0.98f) }
 
     LaunchedEffect(Unit) {
         if (index > 0) {
-            delay((index.coerceAtMost(8) * 55L))
+            delay((index.coerceAtMost(6) * 40L))
         }
         launch {
-            alpha.animateTo(1f, animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing))
+            alpha.animateTo(1f, animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing))
         }
         launch {
             translationY.animateTo(
                 0f,
                 animationSpec = spring(
-                    dampingRatio = 0.78f,
-                    stiffness = Spring.StiffnessMediumLow
+                    dampingRatio = 0.80f,
+                    stiffness = Spring.StiffnessMedium
                 )
             )
         }
@@ -280,8 +280,8 @@ fun LiquidGlassAnimatedEntry(
             scale.animateTo(
                 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.80f,
-                    stiffness = Spring.StiffnessMediumLow
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessMedium
                 )
             )
         }
