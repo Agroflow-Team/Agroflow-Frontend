@@ -3,6 +3,8 @@ package com.agroflow.feature.vitrina.presentation.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -33,6 +35,43 @@ private val AppleTextSecondary = Color(0xFF8E8E93)
 private val AppleRed = Color(0xFFFF453A)
 private val AppleBlue = Color(0xFF0A84FF)
 private val AppleGreen = Color(0xFF30D158)
+
+/** Convierte una ruta relativa del backend ("/uploads/x.jpg") en URL completa. */
+internal fun resolveImageUrl(path: String?): String? {
+    if (path.isNullOrBlank()) return null
+    if (path.startsWith("http") || path.startsWith("content:") || path.startsWith("file:")) return path
+    return com.agroflow.core.session.SessionManager.baseUrl + path.removePrefix("/")
+}
+
+/** Vista previa de la imagen seleccionada (Uri local o URL remota). Toca para cambiarla. */
+@Composable
+fun ImagePreviewBox(model: Any?, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFFE8E8E8))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (model != null) {
+            coil.compose.SubcomposeAsyncImage(
+                model = model,
+                contentDescription = "Vista previa de la imagen",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                loading = { CircularProgressIndicator(color = AgroFlowGreen, modifier = Modifier.size(32.dp)) },
+                error = { Text("No se pudo cargar la imagen", color = AppleTextSecondary) }
+            )
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("🖼️", style = MaterialTheme.typography.headlineLarge)
+                Text("Toca para elegir una foto", color = AppleTextSecondary)
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -197,16 +236,24 @@ fun MiPublicacionItem(pub: Publicacion, onToggleState: (Boolean) -> Unit, onEdit
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (!pub.imagenUrl.isNullOrBlank()) {
-                val fullImageUrl = if (pub.imagenUrl.startsWith("http")) pub.imagenUrl 
-                                   else com.agroflow.core.session.SessionManager.baseUrl + pub.imagenUrl.removePrefix("/")
-                AsyncImage(
-                    model = fullImageUrl,
+                coil.compose.SubcomposeAsyncImage(
+                    model = resolveImageUrl(pub.imagenUrl),
                     contentDescription = "Imagen del producto",
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(200.dp)
                         .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Crop,
+                    loading = {
+                        Box(Modifier.fillMaxSize().background(Color(0xFFE0E0E0)), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AgroFlowGreen)
+                        }
+                    },
+                    error = {
+                        Box(Modifier.fillMaxSize().background(Color(0xFFE0E0E0)), contentAlignment = Alignment.Center) {
+                            Text("🌾 Imagen no disponible", color = AppleTextSecondary)
+                        }
+                    }
                 )
             } else {
                 Box(
@@ -349,7 +396,9 @@ fun CreatePublicacionDialog(
         title = { Text("Nueva Publicación", color = AppleDarkGrey, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -423,13 +472,18 @@ fun CreatePublicacionDialog(
                     imageUri = uri
                 }
 
+                ImagePreviewBox(
+                    model = imageUri,
+                    onClick = { launcher.launch("image/*") }
+                )
+
                 Button(
                     onClick = { launcher.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = AgroFlowGreen),
                     shape = RoundedCornerShape(20.dp)
                 ) {
-                    Text(if (imageUri != null) "Imagen seleccionada ✅" else "📸 Seleccionar Foto", color = Color.White)
+                    Text(if (imageUri != null) "📷 Cambiar Foto" else "📸 Seleccionar Foto", color = Color.White)
                 }
             }
         },
@@ -538,7 +592,9 @@ fun EditPublicacionDialog(
         title = { Text("Editar Publicación", color = AppleDarkGrey, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -607,21 +663,18 @@ fun EditPublicacionDialog(
                     }
                 )
 
-                Row(
+                ImagePreviewBox(
+                    model = imageUri ?: resolveImageUrl(selectedImagePath),
+                    onClick = { imagePickerLauncher.launch("image/*") }
+                )
+
+                Button(
+                    onClick = { imagePickerLauncher.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = AgroFlowGreen),
+                    shape = RoundedCornerShape(20.dp)
                 ) {
-                    Button(
-                        onClick = { imagePickerLauncher.launch("image/*") },
-                        colors = ButtonDefaults.buttonColors(containerColor = AgroFlowGreen),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Text("📷 Cambiar Foto", color = Color.White)
-                    }
-                    if (selectedImagePath != null) {
-                        Text("✅", color = AppleGreen, style = MaterialTheme.typography.bodyLarge)
-                    }
+                    Text("📷 Cambiar Foto", color = Color.White)
                 }
             }
         },

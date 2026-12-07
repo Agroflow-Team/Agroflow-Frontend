@@ -28,6 +28,39 @@ class VitrinaViewModel : ViewModel() {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
 
+    /**
+     * Reduce la imagen (máx. 1280px), la comprime a JPEG y la sube al backend.
+     * Devuelve la URL completa de la imagen subida.
+     */
+    private suspend fun uploadImage(context: android.content.Context, imageUri: android.net.Uri): String {
+        val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val resolver = context.contentResolver
+            // 1) Leer solo dimensiones para calcular el factor de reducción
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(imageUri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 1280 || bounds.outHeight / (sample * 2) >= 1280) sample *= 2
+
+            // 2) Decodificar reducida
+            val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            val bitmap = resolver.openInputStream(imageUri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }
+                ?: throw IllegalStateException("No se pudo leer la imagen seleccionada")
+
+            val f = java.io.File(context.cacheDir, "upload_${System.currentTimeMillis()}.jpg")
+            java.io.FileOutputStream(f).use { out ->
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+            }
+            bitmap.recycle()
+            f
+        }
+
+        val reqFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
+        val body = okhttp3.MultipartBody.Part.createFormData("file", file.name, reqFile)
+        val uploadResponse = apiService.uploadImage(body)
+        file.delete()
+        return com.agroflow.core.session.SessionManager.baseUrl + uploadResponse.url.removePrefix("/")
+    }
+
     fun loadPublicacionesActivas() {
         viewModelScope.launch {
             _isLoading.value = true
@@ -84,22 +117,7 @@ class VitrinaViewModel : ViewModel() {
             try {
                 var finalUrl = request.imagenUrl
                 if (imageUri != null) {
-                    val inputStream = context.contentResolver.openInputStream(imageUri)
-                    val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
-                    
-                    val file = java.io.File(context.cacheDir, "upload_${System.currentTimeMillis()}.jpg")
-                    val out = java.io.FileOutputStream(file)
-                    // Compress to 50% quality to save space
-                    bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, out) 
-                    out.flush()
-                    out.close()
-
-                    val reqFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
-                    val body = okhttp3.MultipartBody.Part.createFormData("file", file.name, reqFile)
-                    
-                    val uploadResponse = apiService.uploadImage(body)
-                    val baseUrl = com.agroflow.core.session.SessionManager.baseUrl
-                    finalUrl = baseUrl + uploadResponse.url.removePrefix("/")
+                    finalUrl = uploadImage(context, imageUri)
                 }
 
                 val finalRequest = request.copy(imagenUrl = finalUrl)
@@ -158,21 +176,7 @@ class VitrinaViewModel : ViewModel() {
             try {
                 var finalUrl = request.imagenUrl
                 if (imageUri != null && imageUri.scheme == "content") {
-                    val inputStream = context.contentResolver.openInputStream(imageUri)
-                    val bitmap = android.graphics.BitmapFactory.decodeStream(inputStream)
-                    
-                    val file = java.io.File(context.cacheDir, "upload_${System.currentTimeMillis()}.jpg")
-                    val out = java.io.FileOutputStream(file)
-                    bitmap?.compress(android.graphics.Bitmap.CompressFormat.JPEG, 50, out) 
-                    out.flush()
-                    out.close()
-
-                    val reqFile = file.asRequestBody("image/jpeg".toMediaTypeOrNull())
-                    val body = okhttp3.MultipartBody.Part.createFormData("file", file.name, reqFile)
-                    
-                    val uploadResponse = apiService.uploadImage(body)
-                    val baseUrl = com.agroflow.core.session.SessionManager.baseUrl
-                    finalUrl = baseUrl + uploadResponse.url.removePrefix("/")
+                    finalUrl = uploadImage(context, imageUri)
                 }
 
                 val finalRequest = request.copy(imagenUrl = finalUrl)

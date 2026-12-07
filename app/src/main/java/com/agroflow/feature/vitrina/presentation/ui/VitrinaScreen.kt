@@ -147,7 +147,7 @@ fun OsmMapView(publicaciones: List<Publicacion>) {
                 val marker = Marker(map).apply {
                     position = GeoPoint(lat, lon)
                     title = pub.tituloProducto
-                    snippet = "\${pub.precio}"
+                    snippet = "\$${pub.precio}"
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 }
                 map.overlays.add(marker)
@@ -157,15 +157,18 @@ fun OsmMapView(publicaciones: List<Publicacion>) {
     )
 }
 
+// Regex sin emojis para que no dependan de la codificación del archivo
+private val PHONE_REGEX = Regex("""(?:Tel:?|Contacto:?)\s*([0-9+\s-]+)""")
+private val LOCATION_REGEX = Regex("""Ubicaci[oó]n:?\s*([^\n\r]+)""")
+
 @Composable
 fun PublicacionItem(pub: Publicacion, context: Context) {
     val desc = pub.descripcion.orEmpty()
-    val phoneRegex = Regex("""(?:??\s*Tel:?|Contacto:?)\s*([0-9+\s-]+)""")
-    val phoneMatch = phoneRegex.find(desc)
+    val phoneMatch = PHONE_REGEX.find(desc)
     val extractedPhone = phoneMatch?.groupValues?.get(1)?.trim()?.replace(" ", "")?.replace("-", "")
+        ?.takeIf { it.isNotBlank() }
 
-    val locationRegex = Regex("""(?:??\s*Ubicaci�n:?)\s*([^\n\r]+)""")
-    val locationMatch = locationRegex.find(desc)
+    val locationMatch = LOCATION_REGEX.find(desc)
     val extractedLocation = locationMatch?.groupValues?.get(1)?.trim()
 
     Card(
@@ -175,18 +178,28 @@ fun PublicacionItem(pub: Publicacion, context: Context) {
     ) {
         Column {
             if (!pub.imagenUrl.isNullOrBlank()) {
-                val fullImageUrl = if (pub.imagenUrl.startsWith("http")) pub.imagenUrl 
+                val fullImageUrl = if (pub.imagenUrl.startsWith("http")) pub.imagenUrl
                                    else com.agroflow.core.session.SessionManager.baseUrl + pub.imagenUrl.removePrefix("/")
-                coil.compose.AsyncImage(
+                coil.compose.SubcomposeAsyncImage(
                     model = fullImageUrl,
                     contentDescription = "Imagen del producto",
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    loading = {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(color = AppleGreen)
+                        }
+                    },
+                    error = {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF2C2C2E)), contentAlignment = Alignment.Center) {
+                            Text("\uD83C\uDF3E Imagen no disponible", color = Color.LightGray)
+                        }
+                    }
                 )
             }
-            
+
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -197,28 +210,29 @@ fun PublicacionItem(pub: Publicacion, context: Context) {
                         text = pub.tituloProducto,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = Color.White,
+                        modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = "{pub.precio}",
+                        text = "\$${pub.precio}",
                         style = MaterialTheme.typography.titleMedium,
                         color = AppleGreen,
                         fontWeight = FontWeight.Bold
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.LightGray
                 )
-                
+
                 if (extractedLocation != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("?? ", fontSize = 16.sp)
+                        Text("\uD83D\uDCCD ", fontSize = 16.sp)
                         Text(
                             text = extractedLocation,
                             style = MaterialTheme.typography.bodySmall,
@@ -231,7 +245,7 @@ fun PublicacionItem(pub: Publicacion, context: Context) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = {
-                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))
+                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:$extractedPhone"))
                             context.startActivity(intent)
                         },
                         modifier = Modifier.fillMaxWidth(),
@@ -239,7 +253,7 @@ fun PublicacionItem(pub: Publicacion, context: Context) {
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "Contactar ()",
+                            text = "Contactar ($extractedPhone)",
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )

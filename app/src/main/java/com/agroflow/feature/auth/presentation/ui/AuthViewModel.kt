@@ -87,19 +87,41 @@ class AuthViewModel : ViewModel() {
     }
 
     fun registerCliente(nombre: String, correo: String, clave: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val validation = ClienteRegistrationValidator.validate(nombre, correo, clave)
+        if (!validation.isValid) {
+            onError(validation.firstError ?: "Todos los campos son obligatorios")
+            return
+        }
+
         viewModelScope.launch {
             try {
-                val request = com.agroflow.feature.auth.data.CreateUserRequest(nombre, correo, clave, com.agroflow.core.session.SessionManager.ROLE_CLIENTE)
+                val request = com.agroflow.feature.auth.data.CreateUserRequest(
+                    nombre = nombre.trim(),
+                    correo = correo.trim(),
+                    contrasena = clave,
+                    rolId = com.agroflow.core.session.SessionManager.ROLE_CLIENTE
+                )
                 val response = RetrofitClient.userApi.createCliente(request)
                 if (response.isSuccessful) {
                     onSuccess()
                 } else {
-                    val errorBody = response.errorBody()?.string() ?: "Error desconocido"
-                    onError("Error ${response.code()}: $errorBody")
+                    val errorBody = response.errorBody()?.string()
+                    val parsedError = extractServerError(errorBody)
+                    onError(parsedError ?: "Error ${response.code()}: ${errorBody ?: "Error desconocido"}")
                 }
             } catch (e: Exception) {
                 onError("Error de conexión: ${e.message}")
             }
+        }
+    }
+
+    private fun extractServerError(errorBody: String?): String? {
+        if (errorBody.isNullOrBlank()) return null
+        return try {
+            val json = com.google.gson.JsonParser.parseString(errorBody).asJsonObject
+            json.get("error")?.asString?.takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
         }
     }
 

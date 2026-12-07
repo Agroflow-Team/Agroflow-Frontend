@@ -2,6 +2,7 @@ package com.agroflow.feature.auth.presentation.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.agroflow.R
 import com.agroflow.feature.auth.presentation.AuthViewModel
+import com.agroflow.feature.auth.presentation.ClienteRegistrationValidator
 
 @Composable
 fun RegistroClienteScreen(
@@ -38,9 +40,14 @@ fun RegistroClienteScreen(
     var nombre by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
     var clave by remember { mutableStateOf("") }
+    var nombreError by remember { mutableStateOf<String?>(null) }
+    var correoError by remember { mutableStateOf<String?>(null) }
+    var claveError by remember { mutableStateOf<String?>(null) }
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
+
+    val errorColor = Color(0xFFFF453A)
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -105,57 +112,131 @@ fun RegistroClienteScreen(
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center
                 )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Todos los campos marcados con * son obligatorios",
+                    color = Color.DarkGray,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
                 
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 
                 val textFieldColors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.White.copy(alpha = 0.8f),
                     unfocusedContainerColor = Color.White.copy(alpha = 0.8f),
+                    errorContainerColor = Color(0xFFFFF5F5),
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                     disabledIndicatorColor = Color.Transparent,
+                    errorIndicatorColor = Color.Transparent,
                     focusedTextColor = Color(0xFF1B5E20),
                     unfocusedTextColor = Color.Black,
+                    errorTextColor = Color.Black,
                     focusedPlaceholderColor = Color.Gray,
                     unfocusedPlaceholderColor = Color.Gray,
+                    errorPlaceholderColor = Color(0xFFB71C1C),
                     cursorColor = Color(0xFF1B5E20),
+                    errorCursorColor = errorColor,
                     focusedTrailingIconColor = Color(0xFF1B5E20),
-                    unfocusedTrailingIconColor = Color.Gray
+                    unfocusedTrailingIconColor = Color.Gray,
+                    errorTrailingIconColor = errorColor
                 )
 
                 // Nombre Completo
                 TextField(
                     value = nombre,
-                    onValueChange = { nombre = it },
-                    placeholder = { Text("Nombre Completo") },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = {
+                        nombre = it
+                        if (nombreError != null) nombreError = null
+                        if (errorMessage != null) errorMessage = null
+                    },
+                    placeholder = { Text("Nombre Completo *") },
+                    isError = nombreError != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (nombreError != null) {
+                                Modifier.border(1.5.dp, errorColor, RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            }
+                        ),
                     shape = RoundedCornerShape(14.dp),
                     colors = textFieldColors,
                     singleLine = true
                 )
+                nombreError?.let {
+                    Text(
+                        text = it,
+                        color = errorColor,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, top = 4.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Correo electrónico
                 TextField(
                     value = correo,
-                    onValueChange = { correo = it },
-                    placeholder = { Text("Correo electrónico") },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = {
+                        correo = it
+                        if (correoError != null) correoError = null
+                        if (errorMessage != null) errorMessage = null
+                    },
+                    placeholder = { Text("Correo electrónico *") },
+                    isError = correoError != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (correoError != null) {
+                                Modifier.border(1.5.dp, errorColor, RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            }
+                        ),
                     shape = RoundedCornerShape(14.dp),
                     colors = textFieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true
                 )
+                correoError?.let {
+                    Text(
+                        text = it,
+                        color = errorColor,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, top = 4.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Contraseña
                 TextField(
                     value = clave,
-                    onValueChange = { clave = it },
-                    placeholder = { Text("Contraseña") },
-                    modifier = Modifier.fillMaxWidth(),
+                    onValueChange = {
+                        clave = it
+                        if (claveError != null) claveError = null
+                        if (errorMessage != null) errorMessage = null
+                    },
+                    placeholder = { Text("Contraseña *") },
+                    isError = claveError != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (claveError != null) {
+                                Modifier.border(1.5.dp, errorColor, RoundedCornerShape(14.dp))
+                            } else {
+                                Modifier
+                            }
+                        ),
                     shape = RoundedCornerShape(14.dp),
                     colors = textFieldColors,
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -168,13 +249,23 @@ fun RegistroClienteScreen(
                         }
                     }
                 )
+                claveError?.let {
+                    Text(
+                        text = it,
+                        color = errorColor,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 8.dp, top = 4.dp)
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(24.dp))
 
                 errorMessage?.let {
                     Text(
                         text = it,
-                        color = Color(0xFFFF453A), // AppleRed
+                        color = errorColor, // AppleRed
                         fontSize = 14.sp,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center
@@ -189,21 +280,30 @@ fun RegistroClienteScreen(
                 } else {
                     Button(
                         onClick = {
-                            isLoading = true
-                            errorMessage = null
-                            viewModel.registerCliente(
-                                nombre = nombre,
-                                correo = correo,
-                                clave = clave,
-                                onSuccess = {
-                                    isLoading = false
-                                    onNavigateToLogin()
-                                },
-                                onError = {
-                                    isLoading = false
-                                    errorMessage = it
-                                }
-                            )
+                            val validation = ClienteRegistrationValidator.validate(nombre, correo, clave)
+                            nombreError = validation.nombreError
+                            correoError = validation.correoError
+                            claveError = validation.claveError
+
+                            if (!validation.isValid) {
+                                errorMessage = "Por favor completa todos los campos obligatorios correctamente"
+                            } else {
+                                isLoading = true
+                                errorMessage = null
+                                viewModel.registerCliente(
+                                    nombre = nombre.trim(),
+                                    correo = correo.trim(),
+                                    clave = clave,
+                                    onSuccess = {
+                                        isLoading = false
+                                        onNavigateToLogin()
+                                    },
+                                    onError = {
+                                        isLoading = false
+                                        errorMessage = it
+                                    }
+                                )
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
