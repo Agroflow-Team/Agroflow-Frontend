@@ -38,14 +38,21 @@ class TaskRepository(private val taskDao: TaskDao) {
         }
     }
 
-    suspend fun updateTaskStatus(taskId: String, workerId: String, nuevasHoras: Double, novedades: String, nuevoEstado: TaskStatus) {
+    suspend fun updateTaskStatus(
+        taskId: String,
+        workerId: String,
+        nuevasHoras: Double,
+        novedades: String,
+        nuevoEstado: TaskStatus,
+        severidadNovedad: String? = null
+    ) {
         withContext(Dispatchers.IO) {
             // 1. Guardar localmente y marcar como pendiente de sincronización
             taskDao.updateProgress(taskId, nuevoEstado.name, nuevasHoras, novedades)
 
             // 2. Intentar subir al servidor inmediatamente
             try {
-                val request = UpdateProgressRequest(workerId, nuevasHoras, novedades, null, nuevoEstado)
+                val request = UpdateProgressRequest(workerId, nuevasHoras, novedades, severidadNovedad, nuevoEstado)
                 val response = RetrofitClient.taskApi.updateProgress(taskId, request)
                 if (response.isSuccessful) {
                     // 3. Si tuvo éxito, desmarcamos de pendiente
@@ -79,14 +86,16 @@ class TaskRepository(private val taskDao: TaskDao) {
     }
 
     // --- Mappers ---
+    @Suppress("USELESS_ELVIS")
     private fun Task.toEntity(): TaskEntity {
+        val safeStatus = this.estado ?: TaskStatus.PENDIENTE
         return TaskEntity(
             id = this.id ?: "",
             fincaId = this.fincaId,
             trabajadorId = this.trabajadorId,
             titulo = this.titulo,
-            descripcion = this.descripcion,
-            estado = this.estado.name,
+            descripcion = this.descripcion ?: "",
+            estado = safeStatus.name,
             novedades = this.novedades,
             horasEstimadas = this.horasEstimadas ?: 0.0,
             horasReales = this.horasEfectivas,
@@ -95,13 +104,14 @@ class TaskRepository(private val taskDao: TaskDao) {
     }
 
     private fun TaskEntity.toDomain(): Task {
+        val safeStatus = runCatching { TaskStatus.valueOf(this.estado) }.getOrDefault(TaskStatus.PENDIENTE)
         return Task(
             id = this.id,
             fincaId = this.fincaId,
             trabajadorId = this.trabajadorId,
             titulo = this.titulo,
             descripcion = this.descripcion ?: "",
-            estado = TaskStatus.valueOf(this.estado),
+            estado = safeStatus,
             novedades = this.novedades,
             horasEstimadas = this.horasEstimadas,
             horasReales = this.horasReales

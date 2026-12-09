@@ -166,21 +166,9 @@ class EmpleadoViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun updateTaskProgress(taskId: String, nuevasHoras: Double, novedades: String, severidad: String?, estado: TaskStatus, onComplete: () -> Unit) {
-        val workerId = SessionManager.userId ?: return
+        val workerId = actualTrabajadorId ?: SessionManager.userId ?: return
         viewModelScope.launch {
-            val req = com.agroflow.feature.tasks.data.UpdateProgressRequest(
-                trabajadorId = workerId,
-                nuevasHoras = nuevasHoras,
-                novedades = novedades,
-                severidadNovedad = severidad,
-                nuevoEstado = estado
-            )
-            // Ideally we'd hit retrofit client here too for sync.
-            try {
-                com.agroflow.core.RetrofitClient.taskApi.updateProgress(taskId, req)
-            } catch (e: Exception) { }
-
-            taskRepository.updateTaskStatus(taskId, workerId, nuevasHoras, novedades, estado)
+            taskRepository.updateTaskStatus(taskId, workerId, nuevasHoras, novedades, estado, severidad)
             loadTasks()
             onComplete()
         }

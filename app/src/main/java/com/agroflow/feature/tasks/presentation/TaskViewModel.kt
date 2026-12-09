@@ -66,7 +66,6 @@ class TaskViewModel : ViewModel() {
                 val response = RetrofitClient.taskApi.createTask(request)
                 if (response.isSuccessful) {
                     uiState = TaskUiState.Success
-                    loadTasksForWorker(request.trabajadorId)
                     onComplete()
                 } else {
                     uiState = TaskUiState.Error("Error al crear tarea: ${response.code()}")
@@ -84,7 +83,6 @@ class TaskViewModel : ViewModel() {
                 val response = RetrofitClient.taskApi.updateProgress(taskId, request)
                 if (response.isSuccessful) {
                     uiState = TaskUiState.Success
-                    loadTasksForWorker(request.trabajadorId)
                     onComplete()
                 } else {
                     uiState = TaskUiState.Error("Error al actualizar tarea: ${response.code()}")
